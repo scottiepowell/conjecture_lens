@@ -1,0 +1,10 @@
+# Local credentials and private run artifacts
+.env
+.env.*
+!.env.example
+secrets/
+private/
+runs/
+*.pem
+*.key
+target/
