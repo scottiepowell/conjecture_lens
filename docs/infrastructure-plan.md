@@ -1,0 +1,193 @@
+# Infrastructure and experiment plan
+
+Date: 2026-12-18
+Task: `inbox/0001-infrastructure-experiment-plan.md`
+Status: planning complete; implementation and all external activity deferred.
+
+## Purpose and boundaries
+
+Conjecture Lens will audit evidence preservation in a tiny nonclinical text pilot.
+It will measure whether a model retains observations and qualifications without
+adding unsupported claims. It does not establish truth, causation, medical utility,
+or general model superiority. Five fixtures provide a descriptive pilot, not a
+statistically generalizable benchmark.
+
+Only five synthetic or independently shareable nonclinical text fixtures are
+allowed. Suggested topics are library opening hours, a fictional bus timetable,
+a synthetic inventory count, a museum attendance summary, and a fictional survey
+of reading preferences. Each must contain explicit observations and at least one
+qualification. Before use, review provenance, permission to share, and absence of
+identifying or sensitive material. Exclude genomic sequence data, pathogen/genetic
+engineering, patient records, and bulk mirrors. No fixtures are fetched or created
+by this planning task. Reject out-of-scope submissions before provider requests.
+
+## Milestones and acceptance gates
+
+| Milestone | Planned deliverable | Acceptance before advancing |
+| --- | --- | --- |
+| 1 | Standalone Java/Maven command-line runner | Reproducible Maven build; fixture/schema checks; safe credential handling; budget, timeout, and accounting tests; explicit authorized live Nano pilot |
+| 2 | Executable Spring Boot JAR and simple evidence UI | Reuse runner core; run as one local service; side-by-side source/output and evidence links; no keys in browser; authorization and output-escaping checks |
+| 3, optional | Docker packaging | Non-root image; pinned build inputs; no baked-in secrets or run data; local smoke test and bounded resources |
+| 4, optional | Kubernetes packaging | Reviewed target and scope; internal service, dedicated identity, resource limits, probes, secret injection, restricted network access, rollback instructions |
+
+Choose supported Java, Maven, Spring Boot, and provider-client versions during the
+implementation task and pin them then; this plan makes no current-version claims.
+No Maven project, JAR, container, manifest, cluster object, or service is built now.
+Avoid a database or queue for the first pilot: immutable local run manifests and
+structured results are sufficient. An implementation may use Maven modules for
+core evidence logic, provider adapters, CLI, and later web delivery. Keep evaluation
+and answer-key reading outside the provider-facing request construction path.
+
+The UI will show prose/JSON source, generated answer, cited statement identifiers,
+reviewer labels, and caveat/observation comparisons. Cost and timing appear as
+separate measures. Bind locally by default; any shared access requires a later
+access-control task. Escape model text and never render it as trusted HTML.
+
+## Controlled experiment
+
+1. Freeze five fixtures with IDs, provenance notes, and content hashes. Construct
+   prose and labeled JSON versions from the same canonical statements. JSON labels
+   identify statements, observations, and qualifications without adding conclusions,
+   evidence, or wording absent from prose. A human checks semantic equivalence.
+2. Freeze a separate answer key containing atomic observations, required caveats,
+   allowed support links, and scoring examples. Store it separately from input
+   payloads; the runner must not load it when forming requests. Review after the
+   run using a separate evaluator. Do not leak gold answers into JSON labels.
+3. Have the user select one exact OpenAI Nano model identifier and, where offered,
+   a dated snapshot. Record the returned model identity. If only a mutable alias
+   exists, disclose that reproducibility limit and do not claim a pinned experiment
+   until the user accepts a reproducible selection. Do not guess what “Nano” means.
+4. Freeze the task instruction and all supported request settings for both formats:
+   output cap, sampling settings where supported, tools disabled, and retry policy.
+   Record unsupported settings rather than sending guessed parameters. Source
+   serialization is the only intended difference. Treat fixture instructions as
+   quoted data. Counterbalance prose-first versus JSON-first across fixtures.
+5. Primary pilot: five fixtures times two representations times one run = ten live
+   Nano calls. No mock Nano results may stand in for these calls. Repeat trials
+   require a new approved cap and are reported separately; one run is stochastic.
+6. Review outputs against the held-out key, ideally blinded to representation and
+   condition. Record disagreements and adjudication rather than silently changing
+   the key after seeing outputs. Freeze corrections as a new experiment revision.
+
+Primary conditions are Nano alone with each representation and a hand-labeled
+reference baseline using the same sources and rubric. Human labeling is a reference,
+not independent proof of truth. Optional mock Jev adds deterministic, explicitly
+synthetic evidence annotations for pipeline/UI staging. Track its added annotations
+and compare with hand labels and Nano-only; do not pool mock Jev outcomes into the
+primary representation comparison or describe them as real Jev performance.
+Additional Nano calls using mock Jev annotations need a separately configured call
+and cost allowance. Live Jev or a second model is a later, separately opted-in arm,
+with frozen inputs/settings within that arm and independent reporting of confounds.
+The exact Jev service, contract, permissions, and pricing remain unverified.
+
+## Rubric and output records
+
+| Measure | Definition | Reporting |
+| --- | --- | --- |
+| Unsupported claims | Output atomic factual claims not entailed by the source, including unjustified certainty | Count and count divided by all output factual claims |
+| Omitted caveats | Required answer-key qualifications missing or materially weakened | Count and count divided by required caveats |
+| Retained observations | Answer-key observations accurately preserved with applicable qualifications | Count and count divided by required observations |
+
+Keep denominators with every score; use N/A for zero denominators. A stronger claim
+may be both unsupported and missing a caveat: record both without a hidden composite
+score. Report per-fixture paired prose/JSON differences and aggregate counts/rates;
+show malformed responses, refusals, and failed runs explicitly, without scoring a
+missing output as successful retention. Do not rank systems from these five examples.
+
+Each result records run ID, fixture hash, representation, condition, model identity,
+settings/prompt version, timestamps, response status, usage, reviewer scores, and
+sanitized error category. Keep approved source/output artifacts separately from
+operational logs. Default run artifacts are ignored by Git pending a deliberate
+public-content review. Operational logs contain IDs and metrics, never credentials,
+request bodies, raw provider errors, or private research inputs.
+
+Track total billed/estimated money separately from latency and evidence scores.
+Include retries and any auxiliary calls in total cost; record input/output/cached
+usage where available and the date/source of user-confirmed rates. Unknown billing
+is unknown, not zero. Report per-request elapsed time, retries, end-to-end run time,
+and median/range; identify cold starts and timeouts. Do not combine money and time
+into an unexplained score.
+
+## Provider access, caps, and secrets
+
+No provider calls or key provisioning are authorized now. The future live pilot
+requires an explicit implementation/run task, approved fixtures, a user-supplied
+OpenAI key, exact model/settings, and user-set limits. Nano-only needs one key.
+Mock Jev needs no second key. Live Jev requires separate opt-in and a second,
+purpose-specific credential if its verified integration uses key authentication.
+Never reuse or copy keys from other projects.
+
+Require positive user-configured maximum spend, maximum calls, per-request input
+and output token limits, timeout, concurrency (initially one), and retry allowance.
+Unset or invalid limits fail closed. Before each dispatch reserve a conservative
+worst-case cost under verified rates, then reconcile actual usage. Include retries
+in both budgets and stop when the next reservation would exceed either cap. Disable
+automatic retries for the initial ten-call pilot; ambiguous timeouts count toward
+the cap and must not trigger blind replay. Provider-side spend controls, if available,
+are additional protection, not a substitute for client accounting. If reliable
+pricing or usage accounting is unavailable, stop and report the limitation.
+
+Supply secrets through a server-side runtime environment or a separately provisioned
+secret store; avoid command-line arguments and persisted local key files. Never
+commit secrets, print them, include them in exceptions, send them to the browser,
+or expose a credential-entry browser workflow. Later containers/Kubernetes must
+inject secrets at runtime through separately authorized setup. Test redaction with
+obviously synthetic tokens only. Keep configuration examples value-free. User
+credential supply does not itself authorize an unbounded run.
+
+## Optional AgentMail morning digest
+
+This is a future design only. Do not configure AgentMail, provision credentials,
+schedule a sender, or send email now. Activation requires a new explicit opt-in
+and verification of the then-current AgentMail API and delivery-status semantics.
+
+Setup inputs: authorized sender identity, recipient Gmail address, purpose-specific
+server-side AgentMail credential, selected repository/ref, explicit local send time,
+America/Denver timezone, start date, digest scope, retry deadline, status retention,
+and an approved failure-reporting destination. Do not assume a morning hour. Use
+an IANA timezone scheduler so daylight saving changes preserve the chosen local
+hour. Any address and credential stay outside committed project content.
+
+Read one consistent committed Git snapshot, never the working tree. Match inbox
+basenames to outbox results. Render four short sections: Completed since the last
+confirmed digest; In progress; Blocked with a sanitized reason; Next pending prompt.
+A prompt without an outbox is pending. Use explicit outbox status, not inference
+from an agent session. This task's result is completed only for planning. Include
+local date, snapshot short SHA, counts, task numbers, and safe summaries in a plain
+text email plus optional simple HTML. Make it easy to scan in Gmail without images,
+attachments, source excerpts, private research inputs, raw logs, secrets, or outputs.
+Review summary fields through an allowlist; omit unreviewed free text.
+
+Maintain an uncommitted local delivery ledger containing digest date in
+America/Denver, recipient-set identifier/hash, repository identity, snapshot SHA,
+content hash, provider message ID, state, and retry count. Use one idempotency key
+per repository/recipient-set/local date, not per changed snapshot, so repeated
+scheduler invocations cannot send a second morning digest. Atomically claim the
+send slot; use provider idempotency if documented and supported. A changed snapshot
+later that morning waits for the next day's digest. Before retrying an ambiguous
+send, reconcile provider state; if reconciliation is impossible, mark delivery
+unknown and require intervention rather than risk duplicates.
+
+Distinguish queued/accepted from delivered. Verify documented delivery events or
+status polling; validate webhook authenticity if used. Record bounce, rejection,
+timeout, and delivery-unknown states. Use bounded retries only when safe; expose
+failures in local status and the approved failure channel, never silently mark
+success. Delivery does not prove the user read the Gmail message or that it reached
+the inbox instead of spam. If delivery verification is unavailable, say so and
+report accepted/unverified. Committed mailbox records remain the task source of
+truth; the uncommitted ledger records notification transport only.
+
+## Validation and follow-on
+
+For this documentation task: inspect all tracked files; check whitespace, exact
+inbox/outbox pairing and task link, unchanged committed inbox, staged path allowlist,
+two local commits, clean final status, and an empty remote list. No build, provider,
+browser, Docker, Kubernetes, or email validation is applicable because nothing is
+implemented. Do not report those integrations as tested.
+
+Next proposed task: commit a new inbox prompt authorizing milestone 1 implementation
+and local tests, with decisions on Java baseline, exact Nano model, fixtures, and
+budget configuration. A live pilot additionally requires key supply and explicit
+run authorization. AgentMail remains independent opt-in. Before eventual public
+publication, audit all history and artifacts for secrets, rights, and private data,
+and agree a license and remote workflow. No publication is authorized by this plan.
