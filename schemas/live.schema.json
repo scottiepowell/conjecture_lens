@@ -326,13 +326,9 @@
           ]
         },
         "fixtureId": {
-          "enum": [
-            "library",
-            "bus",
-            "inventory",
-            "museum",
-            "reading"
-          ]
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
         },
         "representation": {
           "enum": [
