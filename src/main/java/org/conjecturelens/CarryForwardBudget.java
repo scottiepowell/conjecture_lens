@@ -24,7 +24,8 @@ import static org.conjecturelens.WireJson.*;
 /** Offline carry-forward scope linking immutable journals before any new dispatch. */
 final class CarryForwardBudget implements UsageLedger {
     record Plan(List<Path> priorJournals, List<String> fingerprints, Path scopeLedger,
-                BigDecimal ceilingUsd, BigDecimal allowanceUsd, int maxNewCalls) {}
+                BigDecimal ceilingUsd, BigDecimal allowanceUsd, int maxNewCalls,
+                Path nestedJournal, String nestedFingerprint) {}
     record Prior(String path, String fingerprint, BigDecimal settledUsd, BigDecimal heldUsd, int dispatches) {}
     record Snapshot(List<Prior> journals, BigDecimal settledUsd, BigDecimal heldUsd, int dispatches,
                     BigDecimal ceilingUsd) {
@@ -37,8 +38,11 @@ final class CarryForwardBudget implements UsageLedger {
                 || !Files.getPosixFilePermissions(path).equals(PosixFilePermissions.fromString("rw-------")))
             throw new Failure(Failure.Code.IO_ERROR);
         var values = Fields.read(Files.newBufferedReader(path), Failure.Code.INVALID_CONFIG);
-        if (!values.keySet().equals(Set.of("priorJournal1", "priorFingerprint1", "priorJournal2", "priorFingerprint2",
-                "scopeLedger", "cumulativeCapUsd", "nanoAllowanceUsd", "maxNewCalls"))) throw new Failure(Failure.Code.INVALID_CONFIG);
+        Set<String> required = Set.of("priorJournal1", "priorFingerprint1", "priorJournal2", "priorFingerprint2",
+                "scopeLedger", "cumulativeCapUsd", "nanoAllowanceUsd", "maxNewCalls");
+        Set<String> nested = Set.of("nestedJournal", "nestedFingerprint");
+        if (!(values.keySet().equals(required) || values.keySet().equals(Set.of("priorJournal1", "priorFingerprint1", "priorJournal2", "priorFingerprint2",
+                "scopeLedger", "cumulativeCapUsd", "nanoAllowanceUsd", "maxNewCalls", "nestedJournal", "nestedFingerprint")))) throw new Failure(Failure.Code.INVALID_CONFIG);
         Path first = Path.of(values.get("priorJournal1")).toAbsolutePath().normalize();
         Path second = Path.of(values.get("priorJournal2")).toAbsolutePath().normalize();
         Path scope = Path.of(values.get("scopeLedger")).toAbsolutePath().normalize();
@@ -49,7 +53,10 @@ final class CarryForwardBudget implements UsageLedger {
         if (cap.signum() <= 0 || allowance.signum() <= 0 || calls <= 0 || calls > 8
                 || !values.get("priorFingerprint1").matches("[0-9a-f]{64}")
                 || !values.get("priorFingerprint2").matches("[0-9a-f]{64}")) throw new Failure(Failure.Code.INVALID_CONFIG);
-        return new Plan(List.of(first, second), List.of(values.get("priorFingerprint1"), values.get("priorFingerprint2")), scope, cap, allowance, calls);
+        Path nestedPath = values.containsKey("nestedJournal") ? Path.of(values.get("nestedJournal")).toAbsolutePath().normalize() : null;
+        String nestedFingerprint = values.get("nestedFingerprint");
+        if (nestedPath != null && (nestedFingerprint == null || !nestedFingerprint.matches("[0-9a-f]{64}"))) throw new Failure(Failure.Code.INVALID_CONFIG);
+        return new Plan(List.of(first, second), List.of(values.get("priorFingerprint1"), values.get("priorFingerprint2")), scope, cap, allowance, calls, nestedPath, nestedFingerprint);
     }
     private static BigDecimal decimalValue(String value) {
         try { BigDecimal n = new BigDecimal(value); if (n.signum() < 0 || n.scale() > 12 || n.precision() > 24) throw new RuntimeException(); return n; }
