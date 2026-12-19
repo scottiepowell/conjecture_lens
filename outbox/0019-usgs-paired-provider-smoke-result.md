@@ -48,3 +48,30 @@ USGS fixture only. Supplying NOAA or duplicating USGS would violate the approved
 source scope; changing the runner would be a new fix disallowed in this turn.
 Therefore no live, count, account, retry, purchase, or reset call was made, and
 no provider result exists.
+
+## Approved two-passage run attempt
+
+Scott later approved the reviewed NOAA and USGS pair, with a fresh linked scope
+of four Nano and two Jev maximums. PR #9 and PR #10 were verified merged on
+`origin/main`, both fixture hashes matched, the nested historical accounting
+reconciled to `$0.00356060` spent and `$0.49643940` remaining, and the fake
+provider/package checks passed.
+
+The packaged run started once and stopped on the first Jev request with
+`PROVIDER_IO`. The durable private scope recorded:
+
+- 1 Nano baseline dispatch, completed and accepted: model
+  `gpt-5.4-nano-2026-03-17`, 153 input tokens, 102 output tokens, estimated cost
+  `$0.00015810`, latency 2302 ms.
+- 1 Jev reservation for the NOAA labels-only decision, with no provider
+  response and therefore no reported Jev usage or credits.
+- 0 assisted Nano calls and 0 USGS calls.
+- 0 count calls, retries, purchases, resets, or account lookups.
+
+The Nano response's citation audit marked the IDs valid but the generated text
+uncited, with semantic support unverified; this is a wiring observation, not a
+quality result. Because the Jev reservation is unresolved and the provider
+request failed, the run was not retried or continued. The temporary live
+configuration was restored to `liveEnabled=false`; the original configuration,
+historical journals, credentials, and raw response artifacts remain private and
+unchanged. No merge was performed.
