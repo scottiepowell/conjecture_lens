@@ -24,6 +24,16 @@ public final class Main {
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
+                out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
+                return 0;
+            }
+            if (args.length == 3 && args[0].equals("paired-offline")) {
+                Path manifest = Path.of(args[1]).toAbsolutePath().normalize();
+                Path fake = Path.of(args[2]).toAbsolutePath().normalize();
+                LiveKeys.noSymlinks(manifest); LiveKeys.noSymlinks(fake);
+                if (!Files.isRegularFile(manifest, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || !Files.isDirectory(fake, java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw new Failure(Failure.Code.IO_ERROR);
+                out.println(Json.encode(PairedRunner.run(manifest, fake)));
                 return 0;
             }
             if (args.length == 4 && args[0].equals("citation-audit")) {
