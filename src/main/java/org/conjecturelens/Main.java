@@ -16,9 +16,36 @@ public final class Main {
     static int run(String[] args, PrintStream out, PrintStream err) {
         try {
             if (args.length == 1 && args[0].equals("--help")) {
-                out.println("Offline only. Usage: java -jar conjecture-lens-0.1.0.jar plan CONFIG.properties");
+                out.println("Usage: java -jar conjecture-lens-0.1.0.jar plan CONFIG.properties");
                 out.println("Also: estimate NANO_CONFIG JEV_CONFIG SCENARIO, or stage NANO_CONFIG JEV_CONFIG SCENARIO FAKE_KEYS");
-                out.println("Offline only. Stage accepts documented fake markers; no real keys or provider requests.");
+                out.println("Plan/estimate/stage stay offline. Live: live-check CONFIG; live-usage CONFIG;");
+                out.println("live CONFIG FIXTURE prose|json --authorize-live (requires enabled config and confirmed budgets)");
+                return 0;
+            }
+            if (args.length == 2 && args[0].equals("live-check")) {
+                out.println(Json.encode(LiveConfig.read(Path.of(args[1])).check(java.time.LocalDate.now(java.time.ZoneOffset.UTC))));
+                return 0;
+            }
+            if (args.length == 2 && args[0].equals("live-usage")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                config.requireAccounting();
+                try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
+                    out.println(Json.encode(ledger.report()));
+                }
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("live") && args[4].equals("--authorize-live")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+                config.requireReady(today);
+                var fixture = LivePipeline.fixture(args[2], args[3]);
+                LiveKeys keys = LiveKeys.read(config);
+                try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
+                    ledger.ensureRoom(3, config.jevAllowance().add(config.nanoAllowance()).add(config.decimal("nanoCountUsdPerCall")));
+                    try (var transport = new ProviderTransport.Https(config.integer("timeoutSeconds"))) {
+                        out.println(Json.encode(new LivePipeline(config, keys, transport, ledger).run(fixture, args[3], today)));
+                    }
+                }
                 return 0;
             }
             if (args.length == 4 && args[0].equals("estimate")) {

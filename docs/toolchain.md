@@ -61,3 +61,9 @@ values to check reproducibility. Network access during initial setup is limited
 to official documentation and dependency/tool distributions; the application
 itself is checked separately with `strace` with no connections or send/receive activity. JVM socket-capability probes occur
 without communication.
+
+Task 0007 adds pinned Gson 2.13.2 for strict provider JSON parsing and Maven Shade
+3.6.1 to retain an executable single JAR. The initial dependency resolution uses
+Maven Central into the same `.tools/m2` cache; subsequent validation can use `-o`.
+Gson's license remains in the packaged artifact. Only Gson is included as a runtime
+dependency; test libraries and compile-only annotation dependencies are excluded.

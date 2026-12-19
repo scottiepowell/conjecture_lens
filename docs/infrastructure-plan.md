@@ -254,3 +254,20 @@ Earlier inboxes remain immutable historical scope records; their no-push clauses
 are not the standing policy for newly authorized tasks. Explicit later user/task
 restrictions still take precedence. Live-provider and data/credential gates remain
 unchanged.
+
+### Task 0007 routing clarification, 2026-12-18
+
+The user authorizes Jev-ai.org decision routing before GPT-5.4 Nano and basic usage
+tracking, using the supplied local key files. The separate live CLI is documented
+in `docs/live-routing.md`; it is not the primary Nano-alone pilot. The Nano snapshot
+is pinned and refuses activation from its documented April 1, 2027 shutdown date.
+The explicit user-supplied key-file locations supersede the original preference
+against persisted keys for this local setup only; credentials stay server-side,
+owner-only, uncommitted, and unlogged. The configured live path uses no mocks.
+Synthetic responses appear only in tests and the earlier dedicated mock commands.
+
+Wiring approval does not supply missing dollar/call caps, account rates, fixture
+approval, or authorize paid validation. The local config remains disabled. No
+provider API calls, deployments, or mailbox senders run under Task 0007. Durable
+reservations and a fixed ledger location prevent silent restarts/cwd changes from
+resetting usage; no automatic reconciliation or budget reset is provided.

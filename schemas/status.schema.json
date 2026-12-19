@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Conjecture Lens offline status",
+  "title": "Conjecture Lens command status",
   "oneOf": [
     {
       "type": "object",
@@ -58,7 +58,11 @@
             "NO_RESERVATION",
             "IO_ERROR",
             "USAGE",
-            "INTERNAL_ERROR"
+            "INTERNAL_ERROR",
+            "LIVE_DISABLED",
+            "CREDENTIALS",
+            "PROVIDER_RESPONSE",
+            "PROVIDER_IO"
           ]
         }
       }

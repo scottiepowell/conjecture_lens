@@ -2,9 +2,8 @@
 
 Task 0002 implements local planning, not inference. Task 0004 adds separate
 [mock staging and budget estimates](mock-staging.md); the `plan` behavior described
-here remains unchanged. The JAR has no runtime
-third-party dependencies, live provider client, network code, environment-key lookup, live command,
-or answer-key reader. Candidate text is bundled; arbitrary input files are not
+here remains unchanged. Task 0007 adds [separately gated live routing](live-routing.md) and a bundled JSON parser.
+The offline commands do not read real keys, use a network client, or read the answer key. Candidate text is bundled; arbitrary input files are not
 accepted. Human approval of these five fixtures and reviewer labels is still needed.
 
 ## Build and check
@@ -129,7 +128,7 @@ Next proposed scope is a separately approved provider-adapter/live-pilot task:
 reviewed fixtures and key, exact pinned Nano model/settings, verified rates,
 positive user-set caps, server-side key supply, explicit run authorization, and
 live-result evaluation. No Nano mock may substitute for that live pilot; Task 0004 separately permits
-clearly labeled mock staging. Live Jev, email, web UI,
-containers, and publication each remain outside this implementation. Future
+clearly labeled mock staging. Task 0007 supplies live Jev/Nano wiring with separate activation gates. Email, web UI,
+and containers remain outside this implementation. Publication was authorized by Tasks 0005/0006. Future
 credentials belong only to the server-side adapter environment/secret store and
 must never enter configs, artifacts, logs, CLI arguments, or browser payloads.

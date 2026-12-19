@@ -1,0 +1,25 @@
+# Server-side paths only; never paste credentials into configuration.
+liveEnabled=false
+fixturesApproved=false
+ratesConfirmed=false
+nanoModel=gpt-5.4-nano-2026-03-17
+jevModel=jev-1.14
+nanoKeyFile=~/.config/conjecture-lens/api-key-openai-nano
+jevKeyFile=~/.config/conjecture-lens/api-key-conjecture-lens
+# Fixed absolute path: changing shell directories must not reset your budget.
+ledgerDirectory=UNSET
+maxSpendUsd=UNSET
+maxCalls=UNSET
+nanoMaxInputTokens=4096
+nanoMaxOutputTokens=512
+timeoutSeconds=30
+routeConfidence=0.8
+# Standard public rates are reference values; confirm your account before activation.
+nanoInputUsdPerMillion=0.20
+nanoOutputUsdPerMillion=1.25
+# Confirm count endpoint pricing; 0 is allowed when confirmed free for your account.
+nanoCountUsdPerCall=UNSET
+jevInputUsdPerMillion=UNSET
+# Explicitly enter 0 only if credits have zero monetary value for your account.
+jevCreditUsd=UNSET
+rateDate=2026-12-18
