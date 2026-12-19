@@ -8,3 +8,23 @@ runs/
 *.pem
 *.key
 target/
+
+# Repository-local build tools and dependency cache
+.tools/
+
+# Local Python validation environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local diagnostics, IDE metadata, and credential stores
+*.log
+*.hprof
+.idea/
+*.iml
+.DS_Store
+*.jks
+*.p12
+*.pfx

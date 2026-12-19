@@ -1,0 +1,13 @@
+# Value-free template. Fill every field; no keys or credentials belong here.
+model=
+maxSpendUsd=
+maxCalls=
+maxInputTokens=
+maxOutputTokens=
+timeoutSeconds=
+concurrency=
+retries=
+inputUsdPerMillion=
+outputUsdPerMillion=
+rateSource=
+rateDate=

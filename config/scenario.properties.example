@@ -1,0 +1,6 @@
+# Fill all values. Token assumptions are per call, not measured by this tool.
+nanoInputTokens=
+nanoOutputTokens=
+jevInputTokens=
+jevOutputTokens=
+maxTotalSpendUsd=

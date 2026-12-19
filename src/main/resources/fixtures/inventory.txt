@@ -1,0 +1,3 @@
+[inventory-s1; observation] A synthetic count recorded 24 blue notebooks on shelf A.
+[inventory-s2; observation] The same count recorded 16 green notebooks on shelf A.
+[inventory-s3; qualification] The count covered shelf A only and excluded damaged stock in storage.

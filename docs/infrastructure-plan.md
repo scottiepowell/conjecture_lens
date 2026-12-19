@@ -2,7 +2,8 @@
 
 Date: 2026-12-18
 Task: `inbox/0001-infrastructure-experiment-plan.md`
-Status: planning complete; implementation and all external activity deferred.
+Status: original planning complete; Task 0002 authorizes the offline runner foundation.
+Live evaluation and other external activity remain deferred.
 
 ## Purpose and boundaries
 
@@ -191,3 +192,50 @@ budget configuration. A live pilot additionally requires key supply and explicit
 run authorization. AgentMail remains independent opt-in. Before eventual public
 publication, audit all history and artifacts for secrets, rights, and private data,
 and agree a license and remote workflow. No publication is authorized by this plan.
+
+### Review clarification, 2026-12-18
+
+Task 0001 remains planning complete. The proposed Task 0002 is a local runner
+foundation and offline validation task, pending explicit user confirmation; it
+does not complete milestone 1's live-pilot acceptance gate. Model selection,
+approved fixtures, verified rates, user-set caps, key supply, and live-run permission
+remain gates for a separately authorized pilot. No Nano responses may be mocked.
+
+The current checkout has an existing `origin` remote, so the original empty-remote
+validation cannot be repeated successfully. Record that exception without removing
+or contacting the remote. All work in this review stays local; publishing still
+requires separate authorization.
+
+### Task 0002 execution clarification, 2026-12-18
+
+The user explicitly confirmed execution of Task 0002 in this session. The immutable
+inbox proposal is unchanged; its approval gate is now satisfied for local code and
+offline tests only. Implementation details and limitations are in `docs/runner.md`;
+the exact toolchain is in `docs/toolchain.md`. The runner packages five synthetic
+candidate fixtures, validates their paired representations, and emits ten planned
+requests with explicit configuration and full-ceiling budget estimates.
+
+Measured input tokens and actual usage/cost/latency remain unknown; offline settings
+and rates are not verified provider parameters. The accounting component is an
+in-memory foundation requiring durable accounting and actual timeout/token-limit
+enforcement in a future provider adapter. Reviewer answers remain separate from
+request construction and the JAR. This work does not meet the live-pilot milestone
+gate. All later-stage implementation statements above describe future milestones
+or the original planning scope, not authorization to perform them now.
+
+### Task 0004 clarification, 2026-12-18
+
+The user now explicitly authorizes mock Jev (spoken as “Jeff”) and mock Nano
+staging with fake API-key values, tests, and budget-estimation functionality. This
+new task supersedes earlier task-specific mock-Nano exclusions only for local
+staging; the live pilot requirement is unchanged. Committed prior inboxes remain
+immutable. See `docs/mock-staging.md` for runnable setups and exact limitations.
+
+The mock run produces ten simulated Nano echoes and five simulated Jev annotation
+sets using the same five candidates. Jev does not condition Nano in this staging
+pass. No reviewer key enters either adapter. Public dummy key markers are accepted
+in a dedicated mock configuration; all other key values are rejected. No real key
+is read from the environment, no network provider exists, and mock output is never
+reported as a live run. Budget estimates combine explicit input/output assumptions
+and unverified user-supplied rates, with separate provider and combined caps and
+full-ceiling reservations. Actual usage and billing remain unknown.

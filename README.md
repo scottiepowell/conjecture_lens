@@ -3,9 +3,11 @@
 A planned evidence-audit tool for comparing how model outputs preserve observations,
 qualifications, and source support across prose and labeled JSON representations.
 
-Status: local planning only. No application, provider integration, infrastructure,
-remote repository, or publication has been created. A future public repository is
-intended, subject to a separate publication and content review.
+Status: Task 0002 implements a local Java/Maven offline request planner and budget
+accounting foundation. See [build and usage instructions](docs/runner.md).
+Task 0004 adds [mock Nano/Jev staging and budget estimation](docs/mock-staging.md)
+with documented fake markers. No live provider integration or pilot has run. The current checkout has an existing
+Git remote; no remote activity or publication is authorized by this task.
 
 Start with [the infrastructure and experiment plan](docs/infrastructure-plan.md).
 The committed task record lives in `inbox/`; its matching outcome lives in `outbox/`.
