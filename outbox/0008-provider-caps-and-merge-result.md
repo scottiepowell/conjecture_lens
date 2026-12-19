@@ -1,6 +1,6 @@
 # Task 0008 result
 
-Status: in progress — validated; merge pending
+Status: completed — budgets configured and PR merged; live execution disabled
 Date: 2026-12-19
 Prompt: `inbox/0008-provider-caps-and-merge.md`
 
@@ -66,6 +66,20 @@ still unverified. Contract tests use synthetic keys and responses only.
 
 Prompt accepted before implementation: `d67f5c9`.
 Current origin/main was merged locally as `b6392eb` without conflicts.
-PR #2 will be updated to include this task, retargeted to main, and merged at the
-validated head SHA under the user's explicit instruction. Merge and final push
-references will be recorded once confirmed.
+Implementation commit: `d36feb5c193967beafaff980a557c1832668abc5`; push succeeded
+and remote/local head equality was verified before merging.
+
+PR #1 was previously merged as `337b83055a7965b0a01652883a699f74750c7c92`.
+[PR #2](https://github.com/scottiepowell/conjecture_lens/pull/2) was updated to
+include Tasks 0007/0008, retargeted to main, and merged with an expected-head-SHA
+guard. GitHub confirmed merge commit `9358b109d5365d13d427a715d33cb82f4ee5fa9b`.
+The final head had no GitHub check runs/statuses, no review comments, and was cleanly
+mergeable. No branch protection or required check was bypassed.
+
+Local main was fast-forwarded to the merge; its tree exactly matches the tested
+implementation head. This final documentation-only result is committed/pushed on
+main under the standing routine mailbox workflow, with subject
+`docs: record completed budget setup and PR merge`. Final verification compares
+local HEAD to origin/main, checks a clean worktree, eight mailbox pairs, unchanged
+historical inboxes, and disabled private configuration. No live-provider validation
+is implied by the merge.
