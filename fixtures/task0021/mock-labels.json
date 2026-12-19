@@ -1,0 +1,12 @@
+{
+  "01-noaa-enso": {
+    "p1": "phenomenon",
+    "p2": "phenomenon",
+    "p3": "qualification"
+  },
+  "02-usgs-magnitude": {
+    "p1": "measurement",
+    "p2": "measurement",
+    "p3": "qualification"
+  }
+}
