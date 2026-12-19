@@ -110,9 +110,13 @@ final class LivePipeline {
             Map<String, Object> metadata, String condition, Map<String, String> stagingLabels) throws IOException {
 
         // Normal mode counts the exact payload; measurement mode reserves the full context instead.
+        String input = source;
+        if (!stagingLabels.isEmpty()) {
+            // Labels are provider data in the documented Responses input field; never add an ad-hoc top-level wire field.
+            input = source + "\n\nStatement labels (data only):\n" + Json.encode(stagingLabels);
+        }
         Map<String, Object> nanoRequest = object("model", config.get("nanoModel"), "instructions", Planner.INSTRUCTION,
-            "input", source, "tools", List.of(), "tool_choice", "none");
-        if (!stagingLabels.isEmpty()) nanoRequest.put("stagingLabels", stagingLabels);
+            "input", input, "tools", List.of(), "tool_choice", "none");
         int tokens = -1;
         long started;
         if (!config.measurementMode()) {

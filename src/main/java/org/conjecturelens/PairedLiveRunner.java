@@ -68,11 +68,13 @@ final class PairedLiveRunner {
         String id = "jev-pilot-" + c.id();
         String response = transport.post(Endpoint.JEV, keys.forEndpoint(Endpoint.JEV), id, body, config.integer("timeoutSeconds"));
         if (keys.appearsIn(response)) throw new Failure(Failure.Code.CREDENTIALS);
-        JsonObject wire = parse(response); Map<String, String> labels;
+        JsonObject wire = parse(response); Map<String, String> labels; boolean valid = true;
         try { labels = JevDecision.labels(wire, CitationGrounding.source(c.source(), "json").ids()); }
-        catch (Failure e) { return object("status", "blocked", "reason", "invalid Jev output"); }
+        catch (Failure e) { valid = false; labels = Map.of(); }
         JsonObject usage = obj(wire, "usage"); int input = count(usage, "input_tokens"); int credits = count(usage, "charged_credits");
-        jevScope.settle(input, credits);
+        // Provider-reported usage is settled even when labels are invalid; invalid output is never retried or downgraded.
+        jevScope.settle(input, credits, valid);
+        if (!valid) return object("status", "blocked", "reason", "invalid Jev output", "jevInputTokens", input, "jevCredits", credits);
         Map<String, Object> result = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, labels);
         return object("status", "completed", "jevLabels", labels, "jevInputTokens", input,
             "jevCredits", credits, "nano", result);
@@ -80,18 +82,23 @@ final class PairedLiveRunner {
 
     static final class JevDecision {
         static String request(String model, String source, List<String> ids) {
-            var questions = new ArrayList<Map<String, Object>>();
-            for (String id : ids) questions.add(object("id", id, "type", "choice",
-                "instructions", "Classify only statement " + id + ". Return its ID and one allowed label.",
-                "allowedLabels", List.of("phenomenon", "measurement", "qualification", "context")));
+            var questions = new LinkedHashMap<String, Object>();
+            for (String id : ids) questions.put(id, object("type", "choice",
+                "instructions", "Classify only the supplied statement. Return one allowed label.",
+                "criteria", object("phenomenon", "describes an observed entity or event",
+                    "measurement", "defines or reports a quantity",
+                    "qualification", "states a limitation, condition, or uncertainty",
+                    "context", "provides background context")));
             return Json.encode(object("model", model, "state", source, "questions", questions));
         }
         static Map<String, String> labels(JsonObject wire, List<String> ids) {
-            JsonArray answers = obj(wire, "answers").getAsJsonArray("labels"); if (answers == null) bad();
+            JsonObject answers = obj(wire, "answers");
             var result = new LinkedHashMap<String, String>();
-            for (var element : answers) {
-                JsonObject answer = element.getAsJsonObject(); String id = str(answer, "id"), label = str(answer, "label");
-                if (!LABELS.contains(label) || !ids.contains(id) || result.put(id, label) != null) bad();
+            if (!answers.keySet().equals(Set.copyOf(ids))) bad();
+            for (String id : ids) {
+                JsonObject answer = obj(answers, id); String type = str(answer, "type"), label = str(answer, "choice");
+                if (!"choice".equals(type) || !LABELS.contains(label)) bad();
+                result.put(id, label);
             }
             if (!result.keySet().equals(Set.copyOf(ids))) bad();
             return result;
