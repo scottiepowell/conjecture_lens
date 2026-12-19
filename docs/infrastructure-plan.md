@@ -292,3 +292,14 @@ API has no exact preflight count or per-request input cap; the live test is bloc
 before dispatch while that hard limit cannot be guaranteed. Do not automatically
 increase the limit or treat an estimated count as enforcement. See live-routing.md
 for the provider contract evidence and compatibility behavior.
+
+### Task 0010 proposal clarification, 2026-12-19
+
+The user now wants measurement before choosing Jev token limits. The proposed
+next task treats 1,000 input tokens as a comparison baseline, not a guaranteed
+pre-dispatch ceiling. Start with one Nano-only synthetic library summary, then
+one Jev routing measurement, retaining Nano's USD 0.50 budget. Track actual input,
+output, charged tokens and credits separately; do not assume account balance.
+Only task authoring is authorized at this stage. Runtime settings and the earlier
+blocking guard remain unchanged pending review and implementation. See the
+immutable Task 0010 prompt for proposed execution bounds and acceptance criteria.
