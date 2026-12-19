@@ -100,3 +100,52 @@ replication pair applies.
 No provider request, Jev call, count request, retry, purchase, budget reset, or
 raw artifact was created. The run must wait for an explicit configuration/ledger
 plan that preserves prior spend without altering this journal.
+
+## Offline blocker resolution
+
+The two immutable prior journals reconcile exactly and were not edited:
+
+| Journal | Original config fingerprint | Settled USD | Reservations | Unresolved holds |
+| --- | --- | ---: | ---: | ---: |
+| `runs/live/usage.jsonl` (Task 0011) | `c742ca676f738fb79b1607cb93aebc9b6c563b778535352843b2ddb8e8ba3c7a` | 0.00019800 | 3 (2 Nano, 1 Jev) | 0 |
+| `runs/task0012/ledger/usage.jsonl` (Task 0012) | `2742c76ac59a2af1003e9bae84ed54caef385980ea7bdda7ba260dd660ad95a7` | 0.00062480 | 2 Nano | 0 |
+| **Combined** | preserved | **0.00082280** | **5** | **0** |
+
+Against the original USD 0.50 project ceiling, verified remaining balance is
+**USD 0.49917720**. The verification checked header fingerprints, contiguous
+reserve/settle IDs, settlement amounts, and absence of pending reservations. A
+journal with an unresolved reservation fails closed.
+
+The existing `LiveLedger` cannot admit Task 0013: its fingerprint-bound config
+has already consumed its `maxCalls=2`. I added the offline
+`CarryForwardBudget` scope in `src/main/java/org/conjecturelens/CarryForwardBudget.java`.
+It links both prior journal paths, fingerprints, settled amounts, and hold amounts
+in a new append-only scope header; it never edits the old files or starts a new
+USD 0.50 budget. The scope uses a cumulative USD 0.50 cap and subtracts verified
+prior spend and holds before every new reservation. It takes a file lock, writes a
+reservation before dispatch, retains unknown reservations as blocking holds, and
+accepts only Nano reservations (no Jev and no count provider).
+
+## Tested proposed live scope
+
+The tested scope is:
+
+- pinned model: `gpt-5.4-nano-2026-03-17`;
+- eight new Nano dispatches maximum, one per Task 0013 format/fixture arm;
+- conservative per-dispatch allowance: USD 0.00290 (2,000 input + 2,000 output tokens);
+- worst-case new spend: USD 0.02320;
+- remaining after worst case: USD 0.47597720;
+- cumulative ceiling: USD 0.50 including the two linked journals;
+- Jev disabled, no count calls, no retries, no purchases;
+- new scope journal location for a future approved run: ignored private
+  `runs/task0013/ledger/usage.jsonl`.
+
+Offline tests passed for prior-spend carry-forward, exact balance arithmetic, all
+eight reservations, ninth-dispatch refusal, unresolved prior and new holds,
+unknown retry settlement, Jev/count tampering, concurrent scope locking, and
+journal tampering. Full Maven verification passed with **106 tests**, zero
+failures/errors/skips. `liveEnabled=false` remains unchanged and no provider
+request was made.
+
+The new scope is tested as an accounting boundary but is not wired into the live
+CLI yet; that wiring and the eight-call pilot remain a separate approved action.
