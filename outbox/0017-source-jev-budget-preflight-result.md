@@ -37,3 +37,5 @@ Ready/blocked checklist:
 Validation: `mvn -o -B -ntp -Dtest=PairedLiveRunnerTest test` with repository-local Maven/JDK: 3 tests, 0 failures. Read-only `AccountingChain.verify` reused from Task 0016; independent exact-decimal reconciliation, all fixture/provenance hashes, ID order, mailbox pairing and byte-for-byte historical-journal/config checks passed. Raw local replay/test artifacts remain ignored under `runs/task0017/`. No fresh benchmark or model quality result is claimed.
 
 GitOps: prompt committed first as `5ce76da`; continue current `codex/task0016-live-pilot-wiring` branch and update existing PR #8. Final commit/push verification is recorded below after publication.
+
+Publication: deliverables commit `863fcd750f2454770a89d153c84398d8352143f6` pushed successfully; `git ls-remote origin refs/heads/codex/task0016-live-pilot-wiring` matched local HEAD and the tree was clean. PR #8's description now reflects Task 0017's source verification and explicit runtime/budget blockers; it remains draft/unmerged. This final publication note is committed and pushed separately; no merge or activation follows.
