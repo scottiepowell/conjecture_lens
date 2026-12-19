@@ -25,6 +25,19 @@ public final class Main {
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
+                out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
+                return 0;
+            }
+            if (args.length == 4 && args[0].equals("paired-live") && args[3].equals("--authorize-live")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC); config.requireReady(today);
+                var cases = PairedLiveRunner.readCases(Path.of(args[2])); LiveKeys keys = LiveKeys.read(config);
+                try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config);
+                     var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
+                    var result = PairedLiveRunner.run(cases, config, keys, transport, ledger,
+                        new JevPilotScope(2, 1000, 2), today);
+                    out.println(Json.encode(result));
+                }
                 return 0;
             }
             if (args.length == 3 && args[0].equals("paired-offline")) {
