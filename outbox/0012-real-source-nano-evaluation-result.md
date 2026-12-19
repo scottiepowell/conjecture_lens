@@ -62,4 +62,7 @@ on a `codex/` branch with a draft PR, following repository policy. No automatic
 merge or additional live call is authorized by this result.
 
 The implementation is on a `codex/` branch because it changes the live input
-boundary. The matching draft PR and final branch SHA are appended after push.
+boundary. Draft PR: [Evaluate NASA research excerpt with Nano prose and JSON](https://github.com/scottiepowell/conjecture_lens/pull/4).
+Implementation commit `20e5b3020d738e025f91dfe1bc28415988c8cc64` is pushed to
+`origin/codex/nasa-gj486b-evaluation`. No merge was performed. This PR has one
+implementation commit and is attached to the chat for review.
