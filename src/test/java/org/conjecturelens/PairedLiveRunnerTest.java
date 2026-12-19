@@ -38,6 +38,47 @@ final class PairedLiveRunnerTest {
         assertEquals(6, fake.jevQuestions);
     }
 
+    @Test void revisedFixturesHaveActualWireParityAndReviewerIsolation() throws Exception {
+        Path temp = Files.createTempDirectory("task0017-wire-");
+        LiveConfig config = config(temp);
+        Path configPath = temp.resolve("live.properties");
+        StringBuilder settings = new StringBuilder();
+        for (var e : config.fields.entrySet()) settings.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        Files.writeString(configPath, settings);
+        Files.setPosixFilePermissions(configPath, PosixFilePermissions.fromString("rw-------"));
+        var fake = new Fake();
+        var out = new java.io.ByteArrayOutputStream(); var err = new java.io.ByteArrayOutputStream();
+        int code = Main.run(new String[]{"paired-live", configPath.toString(), "fixtures/task0017/manifest.json", "--authorize-live"},
+            new java.io.PrintStream(out), new java.io.PrintStream(err), fake);
+        assertEquals(0, code, err.toString());
+        assertEquals(List.of(Endpoint.NANO, Endpoint.JEV, Endpoint.NANO, Endpoint.JEV, Endpoint.NANO, Endpoint.NANO), fake.endpoints);
+        var manifest = parse(Files.readString(Path.of("fixtures/task0017/manifest.json")));
+        var cases = manifest.getAsJsonArray("cases");
+        int[][] pairs = {{0, 2, 1}, {5, 4, 3}}; // baseline, assisted, Jev wire indices
+        for (int i = 0; i < pairs.length; i++) {
+            var fixture = cases.get(i).getAsJsonObject();
+            String source = Files.readString(Path.of(str(fixture, "source")));
+            assertEquals(str(fixture, "sourceSha256"), Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            var baseline = fake.bodies.get(pairs[i][0]).deepCopy();
+            var assisted = fake.bodies.get(pairs[i][1]).deepCopy();
+            assertEquals(source, str(baseline, "input"));
+            assertEquals(source, str(assisted, "input"));
+            assertEquals(source, str(fake.bodies.get(pairs[i][2]), "state"));
+            assertEquals(str(manifest, "nanoModel"), str(baseline, "model"));
+            assertEquals(512, count(baseline, "max_output_tokens"));
+            assertFalse(baseline.has("stagingLabels"));
+            assertEquals(3, obj(assisted, "stagingLabels").size());
+            assisted.remove("stagingLabels");
+            assertEquals(baseline, assisted, "Compare captured wire payloads, not report flags");
+        }
+        for (var body : fake.bodies) {
+            String wire = body.toString();
+            for (String marker : List.of("scoring", "handLabels", "Reviewer-only", "Label key", "Unsupported claims", "task0017/scoring"))
+                assertFalse(wire.contains(marker), "Reviewer material leaked: " + marker);
+        }
+        // This verifies local wire parity only, not either provider's acceptance.
+    }
+
     @Test void invalidJevWireOutputBlocksAssistedArmWithoutFallback() throws Exception {
         Path temp = Files.createTempDirectory("task0016-invalid-live-");
         LiveConfig config = config(temp); LiveKeys keys = LiveKeys.read(config);
@@ -67,9 +108,10 @@ final class PairedLiveRunnerTest {
         return new LiveConfig(fields);
     }
     private static final class Fake implements ProviderTransport {
-        final List<Endpoint> endpoints = new ArrayList<>(); int jevQuestions; boolean invalid;
+        final List<Endpoint> endpoints = new ArrayList<>();
+        final List<JsonObject> bodies = new ArrayList<>(); int jevQuestions; boolean invalid;
         public String post(Endpoint endpoint, String key, String id, String body, int timeout) {
-            endpoints.add(endpoint); JsonObject request = parse(body);
+            endpoints.add(endpoint); JsonObject request = parse(body); bodies.add(request.deepCopy());
             if (endpoint == Endpoint.JEV) {
                 var questions = request.getAsJsonArray("questions"); jevQuestions += questions.size();
                 assertEquals(3, questions.size());
