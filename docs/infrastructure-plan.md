@@ -222,3 +222,20 @@ enforcement in a future provider adapter. Reviewer answers remain separate from
 request construction and the JAR. This work does not meet the live-pilot milestone
 gate. All later-stage implementation statements above describe future milestones
 or the original planning scope, not authorization to perform them now.
+
+### Task 0004 clarification, 2026-12-18
+
+The user now explicitly authorizes mock Jev (spoken as “Jeff”) and mock Nano
+staging with fake API-key values, tests, and budget-estimation functionality. This
+new task supersedes earlier task-specific mock-Nano exclusions only for local
+staging; the live pilot requirement is unchanged. Committed prior inboxes remain
+immutable. See `docs/mock-staging.md` for runnable setups and exact limitations.
+
+The mock run produces ten simulated Nano echoes and five simulated Jev annotation
+sets using the same five candidates. Jev does not condition Nano in this staging
+pass. No reviewer key enters either adapter. Public dummy key markers are accepted
+in a dedicated mock configuration; all other key values are rejected. No real key
+is read from the environment, no network provider exists, and mock output is never
+reported as a live run. Budget estimates combine explicit input/output assumptions
+and unverified user-supplied rates, with separate provider and combined caps and
+full-ceiling reservations. Actual usage and billing remain unknown.

@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:conjecture-lens:staging:1",
+  "title": "Conjecture Lens staging",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runId",
+    "createdAt",
+    "status",
+    "liveAuthorized",
+    "fixtureApproval",
+    "condition",
+    "jevConditionsNano",
+    "estimate",
+    "simulation",
+    "fixtures",
+    "responses"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "const": "simulated-offline"
+    },
+    "liveAuthorized": {
+      "const": false
+    },
+    "fixtureApproval": {
+      "const": "pending-human-approval"
+    },
+    "condition": {
+      "const": "mock-only-not-a-live-pilot"
+    },
+    "jevConditionsNano": {
+      "const": false
+    },
+    "estimate": {
+      "$ref": "urn:conjecture-lens:estimate:1"
+    },
+    "simulation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nanoCalls",
+        "jevCalls",
+        "nanoAssumedCostUsd",
+        "jevAssumedCostUsd",
+        "totalAssumedCostUsd"
+      ],
+      "properties": {
+        "nanoCalls": {
+          "const": 10
+        },
+        "jevCalls": {
+          "const": 5
+        },
+        "nanoAssumedCostUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "jevAssumedCostUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "totalAssumedCostUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "fixtures": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sha256"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "library",
+              "bus",
+              "inventory",
+              "museum",
+              "reading"
+            ]
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "responses": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "fixtureId",
+              "simulated",
+              "usageBasis",
+              "assumedInputTokens",
+              "assumedOutputTokens",
+              "representation",
+              "payload"
+            ],
+            "properties": {
+              "provider": {
+                "const": "mock-openai-nano"
+              },
+              "fixtureId": {
+                "enum": [
+                  "library",
+                  "bus",
+                  "inventory",
+                  "museum",
+                  "reading"
+                ]
+              },
+              "simulated": {
+                "const": true
+              },
+              "usageBasis": {
+                "const": "user-supplied-assumptions-not-measured"
+              },
+              "assumedInputTokens": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "assumedOutputTokens": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "representation": {
+                "enum": [
+                  "prose",
+                  "json"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "text",
+                  "strategy"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "pattern": "^SIMULATED NANO OUTPUT: "
+                  },
+                  "strategy": {
+                    "const": "deterministic-source-echo-not-inference"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "fixtureId",
+              "simulated",
+              "usageBasis",
+              "assumedInputTokens",
+              "assumedOutputTokens",
+              "representation",
+              "payload"
+            ],
+            "properties": {
+              "provider": {
+                "const": "mock-jev"
+              },
+              "fixtureId": {
+                "enum": [
+                  "library",
+                  "bus",
+                  "inventory",
+                  "museum",
+                  "reading"
+                ]
+              },
+              "simulated": {
+                "const": true
+              },
+              "usageBasis": {
+                "const": "user-supplied-assumptions-not-measured"
+              },
+              "assumedInputTokens": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "assumedOutputTokens": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "representation": {
+                "const": "canonical"
+              },
+              "payload": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "statementIds",
+                  "strategy"
+                ],
+                "properties": {
+                  "label": {
+                    "const": "SIMULATED JEV ANNOTATIONS"
+                  },
+                  "statementIds": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "strategy": {
+                    "const": "source-id-index-not-evidence-verification"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

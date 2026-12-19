@@ -24,7 +24,7 @@ record Config(String model, BigDecimal maxSpendUsd, int maxCalls, int maxInputTo
             || rateSource == null || !rateSource.matches("[A-Za-z0-9:/._-]{1,256}") || rateDate == null)
             throw new Failure(Failure.Code.INVALID_CONFIG);
     }
-    private static boolean positive(BigDecimal value) {
+    static boolean positive(BigDecimal value) {
         return value != null && value.signum() > 0 && value.precision() <= 24
             && value.scale() >= 0 && value.scale() <= 12;
     }

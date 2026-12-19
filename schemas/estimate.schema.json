@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:conjecture-lens:estimate:1",
+  "title": "Conjecture Lens estimate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "status",
+    "currency",
+    "basis",
+    "liveAuthorized",
+    "providers",
+    "combined",
+    "actual"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "status": {
+      "const": "estimated-offline"
+    },
+    "currency": {
+      "const": "USD"
+    },
+    "basis": {
+      "const": "user-supplied-token-assumptions-and-unverified-rates"
+    },
+    "liveAuthorized": {
+      "const": false
+    },
+    "providers": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "configuredModel",
+          "plannedCalls",
+          "assumedInputTokensPerCall",
+          "assumedOutputTokensPerCall",
+          "inputTokenLimit",
+          "outputTokenLimit",
+          "inputUsdPerMillion",
+          "outputUsdPerMillion",
+          "rateSource",
+          "rateDate",
+          "scenarioUsd",
+          "ceilingUsd",
+          "maxCalls",
+          "maxSpendUsd",
+          "withinCallCap",
+          "scenarioWithinSpendCap",
+          "ceilingWithinSpendCap"
+        ],
+        "properties": {
+          "provider": {
+            "enum": [
+              "nano",
+              "jev"
+            ]
+          },
+          "configuredModel": {
+            "type": "string",
+            "minLength": 1
+          },
+          "plannedCalls": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "assumedInputTokensPerCall": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "assumedOutputTokensPerCall": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inputTokenLimit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "outputTokenLimit": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "inputUsdPerMillion": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "outputUsdPerMillion": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "rateSource": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rateDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "scenarioUsd": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "ceilingUsd": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "maxCalls": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "maxSpendUsd": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "withinCallCap": {
+            "type": "boolean"
+          },
+          "scenarioWithinSpendCap": {
+            "type": "boolean"
+          },
+          "ceilingWithinSpendCap": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "combined": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plannedCalls",
+        "scenarioUsd",
+        "ceilingUsd",
+        "maxTotalSpendUsd",
+        "scenarioHeadroomUsd",
+        "ceilingHeadroomUsd",
+        "withinCallCaps",
+        "scenarioAffordable",
+        "ceilingAffordable"
+      ],
+      "properties": {
+        "plannedCalls": {
+          "const": 15
+        },
+        "scenarioUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ceilingUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxTotalSpendUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scenarioHeadroomUsd": {
+          "type": "number"
+        },
+        "ceilingHeadroomUsd": {
+          "type": "number"
+        },
+        "withinCallCaps": {
+          "type": "boolean"
+        },
+        "scenarioAffordable": {
+          "type": "boolean"
+        },
+        "ceilingAffordable": {
+          "type": "boolean"
+        }
+      }
+    },
+    "actual": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providerCalls",
+        "billedUsd",
+        "measuredUsage"
+      ],
+      "properties": {
+        "providerCalls": {
+          "const": 0
+        },
+        "billedUsd": {
+          "type": "null"
+        },
+        "measuredUsage": {
+          "type": "null"
+        }
+      }
+    }
+  }
+}

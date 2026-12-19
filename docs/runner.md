@@ -1,7 +1,9 @@
 # Offline runner foundation
 
-Task 0002 implements local planning, not inference. The JAR has no runtime
-third-party dependencies, provider client, network code, key lookup, live command,
+Task 0002 implements local planning, not inference. Task 0004 adds separate
+[mock staging and budget estimates](mock-staging.md); the `plan` behavior described
+here remains unchanged. The JAR has no runtime
+third-party dependencies, live provider client, network code, environment-key lookup, live command,
 or answer-key reader. Candidate text is bundled; arbitrary input files are not
 accepted. Human approval of these five fixtures and reviewer labels is still needed.
 
@@ -126,7 +128,8 @@ should confirm semantic equivalence and labels before freezing a pilot revision.
 Next proposed scope is a separately approved provider-adapter/live-pilot task:
 reviewed fixtures and key, exact pinned Nano model/settings, verified rates,
 positive user-set caps, server-side key supply, explicit run authorization, and
-live-result evaluation. No Nano mock is permitted. Live Jev, email, web UI,
+live-result evaluation. No Nano mock may substitute for that live pilot; Task 0004 separately permits
+clearly labeled mock staging. Live Jev, email, web UI,
 containers, and publication each remain outside this implementation. Future
 credentials belong only to the server-side adapter environment/secret store and
 must never enter configs, artifacts, logs, CLI arguments, or browser payloads.

@@ -5,7 +5,8 @@ qualifications, and source support across prose and labeled JSON representations
 
 Status: Task 0002 implements a local Java/Maven offline request planner and budget
 accounting foundation. See [build and usage instructions](docs/runner.md).
-No provider integration or live pilot has run. The current checkout has an existing
+Task 0004 adds [mock Nano/Jev staging and budget estimation](docs/mock-staging.md)
+with documented fake markers. No live provider integration or pilot has run. The current checkout has an existing
 Git remote; no remote activity or publication is authorized by this task.
 
 Start with [the infrastructure and experiment plan](docs/infrastructure-plan.md).
