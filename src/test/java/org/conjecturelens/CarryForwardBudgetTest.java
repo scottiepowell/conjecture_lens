@@ -58,11 +58,22 @@ class CarryForwardBudgetTest {
         try (var reopened = CarryForwardBudget.open(temp.resolve("scope"), snapshot, ALLOWANCE, 8)) {
             fails(Failure.Code.CALL_CAP, reopened::ensureNanoRoom);
         }
+        var chain = AccountingChain.verify(temp.resolve("one.jsonl"), "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            temp.resolve("two.jsonl"), "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            temp.resolve("scope/usage.jsonl"), CEILING);
+        assertEquals(new BigDecimal("0.02402280"), chain.get("totalSettledUsd"));
+        assertEquals(new BigDecimal("0.47597720"), chain.get("remainingUsd"));
     }
 
     @Test void unresolvedPriorHoldFailsClosedBeforeCarryForward() throws Exception {
         Path pending = journal("pending.jsonl", "fp-pending", new BigDecimal("0.01"), true);
         fails(Failure.Code.HALTED, () -> CarryForwardBudget.verifyPrior(List.of(pending), List.of("fp-pending"), CEILING));
+    }
+
+    @Test void duplicatePriorLinkFailsClosed() throws Exception {
+        var oneFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        Path one = journal("duplicate.jsonl", oneFingerprint, new BigDecimal("0.00019800"), false);
+        fails(Failure.Code.HALTED, () -> CarryForwardBudget.verifyPrior(List.of(one, one), List.of(oneFingerprint, oneFingerprint), CEILING));
     }
 
     @Test void unknownNewHoldRetryCountAndJevPathsFailClosed() throws Exception {

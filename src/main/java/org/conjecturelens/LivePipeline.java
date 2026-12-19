@@ -88,6 +88,10 @@ final class LivePipeline {
     }
     Map<String, Object> runNanoSource(String source, String sourceId, String representation, String sourceHash,
             LocalDate today) throws IOException {
+        return runNanoSourceWithLabels(source, sourceId, representation, sourceHash, today, Map.of());
+    }
+    Map<String, Object> runNanoSourceWithLabels(String source, String sourceId, String representation, String sourceHash,
+            LocalDate today, Map<String, String> stagingLabels) throws IOException {
         config.requireReady(today);
         passStart = ledger.dispatchCount();
         if (!List.of("prose", "json").contains(representation) || source == null || source.isBlank()
@@ -96,14 +100,19 @@ final class LivePipeline {
         var metadata = object("condition", "nano-only", "sourceId", sourceId, "sourceSha256", sourceHash,
             "representation", representation, "promptVersion", "real-source-1", "nanoModel", config.get("nanoModel"));
         ledger.ensureNanoRoom();
-        return generateNano(sourceId, representation, source, metadata, "nano-only");
+        return generateNano(sourceId, representation, source, metadata, "nano-only", stagingLabels == null ? Map.of() : stagingLabels);
     }
     private Map<String, Object> generateNano(String sourceId, String representation, String source,
             Map<String, Object> metadata, String condition) throws IOException {
+        return generateNano(sourceId, representation, source, metadata, condition, Map.of());
+    }
+    private Map<String, Object> generateNano(String sourceId, String representation, String source,
+            Map<String, Object> metadata, String condition, Map<String, String> stagingLabels) throws IOException {
 
         // Normal mode counts the exact payload; measurement mode reserves the full context instead.
         Map<String, Object> nanoRequest = object("model", config.get("nanoModel"), "instructions", Planner.INSTRUCTION,
             "input", source, "tools", List.of(), "tool_choice", "none");
+        if (!stagingLabels.isEmpty()) nanoRequest.put("stagingLabels", stagingLabels);
         int tokens = -1;
         long started;
         if (!config.measurementMode()) {

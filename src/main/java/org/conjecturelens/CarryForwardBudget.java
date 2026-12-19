@@ -81,8 +81,10 @@ final class CarryForwardBudget implements UsageLedger {
         if (paths == null || paths.isEmpty() || paths.size() != expectedFingerprints.size()
                 || ceiling == null || ceiling.signum() <= 0) throw new Failure(Failure.Code.INVALID_CONFIG);
         var records = new ArrayList<Prior>(); BigDecimal settled = BigDecimal.ZERO, held = BigDecimal.ZERO; int dispatches = 0;
+        var seenPaths = new HashSet<Path>();
         for (int i = 0; i < paths.size(); i++) {
             Path path = paths.get(i).toAbsolutePath().normalize();
+            if (!seenPaths.add(path)) throw new Failure(Failure.Code.HALTED);
             LiveKeys.noSymlinks(path);
             if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
                     || !Files.getPosixFilePermissions(path).equals(PosixFilePermissions.fromString("rw-------")))

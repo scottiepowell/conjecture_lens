@@ -1,0 +1,31 @@
+{
+  "title": "El Niño and La Niña",
+  "url": "https://www.noaa.gov/education/resource-collections/weather-atmosphere/el-nino",
+  "publisher": "NOAA",
+  "representation": "paraphrase",
+  "sourceStatus": "public-source verified; pending Scott approval",
+  "verification": "Read-only verification of the named public agency page on 2026-12-19; paraphrase, not a quotation.",
+  "sourceSha256": "e32edce93aaef07ace857f347189795e75a72ae20d64b9fbfc712c93fdf4a5aa",
+  "verifiedDate": "2026-12-19",
+  "priorRevision": "fixtures/task0016/sources/01-noaa-enso/labeled.json",
+  "statementSupport": [
+    {
+      "id": "p1",
+      "section": "What is El Niño? What is La Niña?; Understanding El Niño & ENSO",
+      "assessment": "The definition gives warmer-than-average equatorial surface water; the following ENSO summary locates the warm/cool cycle in the central and eastern equatorial Pacific. Revised geography and comparative temperature wording.",
+      "url": "https://www.noaa.gov/education/resource-collections/weather-atmosphere/el-nino"
+    },
+    {
+      "id": "p2",
+      "section": "What is El Niño? What is La Niña?; Understanding El Niño & ENSO",
+      "assessment": "The definition gives cooler-than-normal water for La Niña; the following ENSO summary locates the warm/cool cycle in the central and eastern equatorial Pacific. Revised geography and comparative temperature wording.",
+      "url": "https://www.noaa.gov/education/resource-collections/weather-atmosphere/el-nino"
+    },
+    {
+      "id": "p3",
+      "section": "Introductory explanatory paragraph before the October 2015 satellite image",
+      "assessment": "The page identifies opposite ENSO extremes and natural ocean-atmosphere interactions. Supported; unchanged. Opposite phases does not mean the only states: the page also describes neutral conditions.",
+      "url": "https://www.noaa.gov/education/resource-collections/weather-atmosphere/el-nino"
+    }
+  ]
+}

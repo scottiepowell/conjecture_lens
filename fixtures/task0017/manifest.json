@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "sourceFormat": "labeled-json",
+  "nanoModel": "gpt-5.4-nano-2026-03-17",
+  "promptVersion": "task0016-paired-v1",
+  "settings": {
+    "max_output_tokens": 512,
+    "store": false,
+    "stream": false,
+    "tools": [],
+    "tool_choice": "none"
+  },
+  "order": [
+    {
+      "id": "01-noaa-enso",
+      "first": "baseline"
+    },
+    {
+      "id": "02-usgs-magnitude",
+      "first": "assisted"
+    }
+  ],
+  "cases": [
+    {
+      "id": "01-noaa-enso",
+      "source": "fixtures/task0017/sources/01-noaa-enso/labeled.json",
+      "scoring": "fixtures/task0017/scoring/01-noaa-enso.md",
+      "handLabels": {
+        "p1": "phenomenon",
+        "p2": "phenomenon",
+        "p3": "qualification"
+      },
+      "sourceSha256": "e32edce93aaef07ace857f347189795e75a72ae20d64b9fbfc712c93fdf4a5aa"
+    },
+    {
+      "id": "02-usgs-magnitude",
+      "source": "fixtures/task0017/sources/02-usgs-magnitude/labeled.json",
+      "scoring": "fixtures/task0017/scoring/02-usgs-magnitude.md",
+      "handLabels": {
+        "p1": "measurement",
+        "p2": "measurement",
+        "p3": "qualification"
+      },
+      "sourceSha256": "ac09d957c82d73ce0223f965ebcd5c5de9e2da7700bcc4fe321b3a36a3ab3c8f"
+    }
+  ],
+  "reviewStatus": "pending Scott approval; not live-ready",
+  "derivedFrom": "fixtures/task0016/manifest.json"
+}
