@@ -72,7 +72,7 @@ final class LivePipeline {
             object("id", responseId, "model", build, "choice", choice, "confidence", confidence,
                 "nanoProbability", nanoProbability, "route", useNano ? "nano" : "review", "elapsedMillis", elapsed(started)));
         if (!useNano) return status("review", fixture.id(), representation, "jev-routed-exploratory");
-        return generateNano(fixture, representation, source, metadata, "jev-routed-exploratory");
+        return generateNano(fixture.id(), representation, source, metadata, "jev-routed-exploratory");
     }
     Map<String, Object> runNanoOnly(Fixtures.Fixture fixture, String representation, LocalDate today) throws IOException {
         config.requireReady(today);
@@ -83,9 +83,21 @@ final class LivePipeline {
         var metadata = object("condition", "nano-only", "fixtureId", fixture.id(),
             "fixtureSha256", fixture.hash(), "representation", representation, "promptVersion", "route-1",
             "nanoModel", config.get("nanoModel"));
-        return generateNano(fixture, representation, source, metadata, "nano-only");
+        return generateNano(fixture.id(), representation, source, metadata, "nano-only");
     }
-    private Map<String, Object> generateNano(Fixtures.Fixture fixture, String representation, String source,
+    Map<String, Object> runNanoSource(String source, String sourceId, String representation, String sourceHash,
+            LocalDate today) throws IOException {
+        config.requireReady(today);
+        passStart = ledger.dispatchCount();
+        if (!List.of("prose", "json").contains(representation) || source == null || source.isBlank()
+            || source.length() > 200_000 || source.chars().anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t'))
+            throw new Failure(Failure.Code.INVALID_FIXTURE);
+        var metadata = object("condition", "nano-only", "sourceId", sourceId, "sourceSha256", sourceHash,
+            "representation", representation, "promptVersion", "real-source-1", "nanoModel", config.get("nanoModel"));
+        ledger.ensureNanoRoom();
+        return generateNano(sourceId, representation, source, metadata, "nano-only");
+    }
+    private Map<String, Object> generateNano(String sourceId, String representation, String source,
             Map<String, Object> metadata, String condition) throws IOException {
 
         // Normal mode counts the exact payload; measurement mode reserves the full context instead.
@@ -146,7 +158,7 @@ final class LivePipeline {
         ledger.settle(nanoId, config.nanoCost(ni, no), usage(ni, no, cached, 0, 0),
             object("id", nanoResponseId, "model", config.get("nanoModel"), "status", outcome,
                 "text", text.toString(), "reasoningTokens", reasoning, "elapsedMillis", elapsed(started)));
-        return status(outcome, fixture.id(), representation, condition);
+        return status(outcome, sourceId, representation, condition);
     }
     private JsonObject post(Endpoint endpoint, String id, String body) {
         String response = transport.post(endpoint, keys.forEndpoint(endpoint), id, body, config.integer("timeoutSeconds"));

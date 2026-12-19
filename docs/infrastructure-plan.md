@@ -322,3 +322,10 @@ previously spoken website address could not be opened. Source intake and a separ
 reviewer rubric are prepared in `docs/real-source-evaluation.md`. Do not reuse a
 synthetic fixture as purported real evidence, silently bypass canonical fixture
 checks, or reset the completed experiment's journal and accumulated Nano cost.
+
+The user then selected NASA's public Webb report on GJ 486 b and authorized only
+the two consecutive paragraphs beginning “The team observed two transits” and
+“While the water vapor could potentially indicate.” The scoring key remains
+outside requests. Task 0012 added `live-source-nano`, froze prose and labeled JSON
+representations, and ran one Nano pass for each. Both outputs retained the source
+facts and uncertainty; this is one independent-research case, not a benchmark.

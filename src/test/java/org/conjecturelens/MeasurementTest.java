@@ -122,4 +122,17 @@ class MeasurementTest {
         var t = h.new Scripted(); baseline(t);
         assertEquals(List.of(Endpoint.COUNT, Endpoint.NANO), t.endpoints);
     }
+    @Test void realSourcePathSendsOnlySuppliedExcerptAndKeepsReviewerOut() throws Exception {
+        var t = h.new Scripted();
+        LiveConfig c = h.config();
+        String source = "Paragraph one.\n\nParagraph two.";
+        try (var ledger = LiveLedger.open(h.directory(), c)) {
+            var result = new LivePipeline(c, LiveKeys.read(c), t, ledger)
+                .runNanoSource(source, "nasa-gj486b", "prose",
+                    Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)), LiveTest.TODAY);
+            assertEquals("nasa-gj486b", result.get("fixtureId"));
+            assertEquals(source, t.bodies.getFirst().get("input").getAsString());
+            assertFalse(t.bodies.getFirst().toString().contains("answer-key"));
+        }
+    }
 }

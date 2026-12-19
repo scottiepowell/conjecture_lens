@@ -20,6 +20,7 @@ public final class Main {
                 out.println("Also: estimate NANO_CONFIG JEV_CONFIG SCENARIO, or stage NANO_CONFIG JEV_CONFIG SCENARIO FAKE_KEYS");
                 out.println("Plan/estimate/stage stay offline. Live: live-check CONFIG; live-usage CONFIG;");
                 out.println("live|live-nano CONFIG FIXTURE prose|json --authorize-live (requires enabled config and confirmed budgets)");
+                out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 return 0;
             }
             if (args.length == 2 && args[0].equals("live-check")) {
@@ -47,6 +48,24 @@ public final class Main {
                         var pipeline = new LivePipeline(config, keys, transport, ledger);
                         out.println(Json.encode(nanoOnly ? pipeline.runNanoOnly(fixture, args[3], today)
                             : pipeline.run(fixture, args[3], today)));
+                    }
+                }
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("live-source-nano") && args[4].equals("--authorize-live")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+                config.requireReady(today);
+                Path sourcePath = Path.of(args[2]).toAbsolutePath().normalize();
+                LiveKeys.noSymlinks(sourcePath);
+                if (!Files.isRegularFile(sourcePath) || Files.size(sourcePath) > 200_000) throw new Failure(Failure.Code.INVALID_FIXTURE);
+                String source = Files.readString(sourcePath);
+                String sourceHash = Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                LiveKeys keys = LiveKeys.read(config);
+                try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
+                    try (var transport = new ProviderTransport.Https(config.integer("timeoutSeconds"))) {
+                        var pipeline = new LivePipeline(config, keys, transport, ledger);
+                        out.println(Json.encode(pipeline.runNanoSource(source, sourcePath.getFileName().toString(), args[3], sourceHash, today)));
                     }
                 }
                 return 0;
