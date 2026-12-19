@@ -17,6 +17,7 @@ import static org.conjecturelens.Fixtures.object;
 
 /** Separate, offline-only Jev scope for the proposed two-decision pilot. */
 final class JevPilotScope implements AutoCloseable {
+    record Limits(int maxDecisions, int maxCredits) {}
     private final int maxDecisions;
     private final int maxInputTokensPerDecision;
     private final int maxCredits;
@@ -48,9 +49,24 @@ final class JevPilotScope implements AutoCloseable {
         var scope = new JevPilotScope(maxDecisions, Integer.MAX_VALUE, maxCredits, file, lock, path.toAbsolutePath().normalize());
         try { scope.replay(); return scope; } catch (RuntimeException | IOException e) { try { lock.release(); } finally { file.close(); } throw e; }
     }
+    static Limits readLimits(Path path) throws IOException {
+        if (!Files.exists(path)) return null;
+        LiveKeys.noSymlinks(path);
+        var lines = Files.readAllLines(path);
+        if (lines.isEmpty()) throw new Failure(Failure.Code.HALTED);
+        var header = parse(lines.getFirst());
+        if (!"header".equals(str(header, "event")) || count(header, "schemaVersion") != 1) throw new Failure(Failure.Code.HALTED);
+        int calls = count(header, "maxDecisions"), credits = count(header, "maxCredits");
+        if (calls <= 0 || credits < 0) throw new Failure(Failure.Code.HALTED);
+        return new Limits(calls, credits);
+    }
     private void replay() throws IOException {
         if (file.size() == 0) { append(object("event", "header", "schemaVersion", 1, "maxDecisions", maxDecisions, "maxCredits", maxCredits)); return; }
         var lines = Files.readAllLines(path);
+        var header = parse(lines.getFirst());
+        if (!"header".equals(str(header, "event")) || count(header, "schemaVersion") != 1
+            || count(header, "maxDecisions") != maxDecisions || count(header, "maxCredits") != maxCredits)
+            throw new Failure(Failure.Code.HALTED);
         int pending = 0;
         for (int i = 1; i < lines.size(); i++) {
             var e = parse(lines.get(i)); String kind = str(e, "event");

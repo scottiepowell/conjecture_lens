@@ -31,4 +31,23 @@ class JevPilotScopeTest {
             assertThrows(Failure.class, () -> JevPilotScope.open(journal, 2, 2));
         }
     }
+
+    @Test void reopeningCannotRaiseApprovedCallLimit() throws Exception {
+        Path journal = temp.resolve("one-call.jsonl");
+        try (var scope = JevPilotScope.open(journal, 1, 1)) {
+            scope.reserve(); scope.settle(10, 1);
+        }
+        assertEquals(1, JevPilotScope.readLimits(journal).maxDecisions());
+        assertThrows(Failure.class, () -> JevPilotScope.open(journal, 2, 2));
+        try (var scope = JevPilotScope.open(journal, 1, 1)) {
+            assertThrows(Failure.class, scope::reserve);
+        }
+    }
+
+    @Test void malformedOrMissingHeaderFailsClosed() throws Exception {
+        Path journal = temp.resolve("bad.jsonl");
+        java.nio.file.Files.writeString(journal, "{\"event\":\"reserve\"}\n");
+        assertThrows(Failure.class, () -> JevPilotScope.readLimits(journal));
+        assertThrows(Failure.class, () -> JevPilotScope.open(journal, 1, 1));
+    }
 }

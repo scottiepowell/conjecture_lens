@@ -48,8 +48,11 @@ public final class Main {
                 CarryForwardBudget.Snapshot prior = CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd());
                 var cases = PairedLiveRunner.readCases(Path.of(args[3])); LiveKeys keys = LiveKeys.read(config);
                 Path jevPath = plan.scopeLedger().resolveSibling("jev.jsonl");
+                JevPilotScope.Limits jevLimits = JevPilotScope.readLimits(jevPath);
+                int jevCalls = jevLimits == null ? 2 : jevLimits.maxDecisions();
+                int jevCredits = jevLimits == null ? 2 : jevLimits.maxCredits();
                 try (var ledger = CarryForwardBudget.open(plan.scopeLedger(), prior, plan.allowanceUsd(), plan.maxNewCalls());
-                     var jevScope = JevPilotScope.open(jevPath, 2, 2);
+                     var jevScope = JevPilotScope.open(jevPath, jevCalls, jevCredits);
                      var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                     var result = PairedLiveRunner.run(cases, config, keys, transport, ledger, jevScope, today);
                     out.println(Json.encode(result));

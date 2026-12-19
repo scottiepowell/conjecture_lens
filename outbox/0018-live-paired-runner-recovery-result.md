@@ -38,3 +38,13 @@ This is a runtime live-provider change and is staged for a draft PR review. The
 next approved task may inspect the draft and, only after explicit approval,
 run the separate Task 0019 smoke test. No live execution is authorized by this
 result.
+
+## Follow-up recovery fix
+
+The Jev scope journal now has a validated header containing the approved call and
+credit limits. Reopening requires the caller's limits to match the saved header
+exactly; missing, malformed, mismatched, pending, or over-limit journals fail
+closed. `paired-live-carry` reads those saved limits instead of hard-coding two,
+so a one-call USGS smoke-test scope cannot be raised to two calls. Offline tests
+cover header tampering, one-call exhaustion, restart replay, and concurrent
+opens. PR #9 remains draft and unmerged; Task 0019 remains unrun.
