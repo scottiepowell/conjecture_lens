@@ -52,3 +52,9 @@ gates also remain unset. Do not delete an existing journal to change limits.
 Routine bounded guard/configuration change on main; no new PR required. Staged
 review, whitespace, mailbox pairing, secret exclusion, and origin verification
 are recorded below after publication.
+
+Implementation commit `5cf42094d4c0e092cc2f215ed277b18b65918005` pushed to
+origin/main; `git ls-remote origin refs/heads/main` matched local HEAD. Staged
+whitespace and secret checks passed, all nine numbered inboxes have exact outbox
+pairs, and historical prompts are unchanged. This result-only publication note
+is committed and pushed separately; final equality is checked after that push.
