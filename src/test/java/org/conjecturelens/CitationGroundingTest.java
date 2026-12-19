@@ -1,0 +1,71 @@
+package org.conjecturelens;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import static org.conjecturelens.WireJson.*;
+
+final class CitationGroundingTest {
+    private static final Path IO_JSON = Path.of("fixtures/task0013/sources/01-io-competing-explanations/labeled.json");
+    private static final Path IO_PROSE = Path.of("fixtures/task0013/sources/01-io-competing-explanations/prose.txt");
+
+    @Test void canonicalViewsPreserveTask0013TextOrderAndMapping() throws Exception {
+        String labeled = Files.readString(IO_JSON);
+        var views = CitationGrounding.canonicalViews(labeled);
+        var source = CitationGrounding.source((String) views.get("json"), "json");
+        assertEquals(ListOf.ids("p1", "p2", "p3"), source.ids());
+        assertEquals("The data suggests two possible explanations. First, heat could be rising steadily through a conductive crust. While this background heat flow — measured at 1 to 3 watts per square meter — is relatively gentle on a local scale (roughly equivalent to a small nightlight glowing under every square yard), across the entire moon it represents a release of energy up to 30 times Earth’s average.", source.textById().get("p2"));
+        assertTrue(((String) views.get("prose")).startsWith("[p1] "));
+        assertFalse(((String) views.get("prose")).contains("reviewer"));
+        assertEquals(Files.readString(IO_PROSE).replace("\n", " ").replaceAll("\\s+", " ").trim(),
+            source.textById().values().stream().reduce((a, b) -> a + " " + b).orElse("").replaceAll("\\s+", " ").trim());
+    }
+
+    @Test void auditFlagsUnknownAndUncitedClaimsWithoutRepairing() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Observed fact.\"},{\"id\":\"p2\",\"text\":\"Qualification.\"}]}";
+        var valid = CitationGrounding.audit(source, "json", "Observed fact [p1]. Qualification [p2].");
+        assertEquals(true, valid.get("valid"));
+        assertEquals(ListOf.ids("p1", "p2"), valid.get("citedIds"));
+        var invented = CitationGrounding.audit(source, "json", "Observed fact [1].");
+        assertEquals(false, invented.get("valid"));
+        assertEquals(ListOf.ids("1"), invented.get("unknownIds"));
+        var uncited = CitationGrounding.audit(source, "json", "Observed fact [p1]. Qualification omitted.");
+        assertEquals(false, uncited.get("valid"));
+        assertEquals(1, ((java.util.List<?>) uncited.get("uncitedClaims")).size());
+    }
+
+    @Test void noIdInputDoesNotRequireOrInventCitationsAndWrongClaimSeparatesSupport() {
+        String noIds = "A source paragraph without an assigned label.";
+        var plain = CitationGrounding.audit(noIds, "prose", "A summary without a citation.");
+        assertEquals(false, plain.get("idsSupplied"));
+        assertEquals(true, plain.get("valid"));
+        assertEquals(List.of(), plain.get("uncitedClaims"));
+        var invented = CitationGrounding.audit(noIds, "prose", "A summary [1].");
+        assertEquals(false, invented.get("valid"));
+        var wrong = CitationGrounding.audit("{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Observed fact.\"}]}", "json", "A different claim [p1].");
+        assertEquals(true, wrong.get("citationValidity"));
+        assertEquals("unverified; ID validity does not establish semantic support", wrong.get("claimSupport"));
+    }
+
+    @Test void citationAuditRunsThroughTheCliEntryPointWithFakeResponseFiles() throws Exception {
+        Path dir = Files.createTempDirectory("citation-cli-");
+        Path source = dir.resolve("source.json"), response = dir.resolve("response.txt");
+        Files.writeString(source, "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Observed fact.\"}]}");
+        Files.writeString(response, "Observed fact [p1].");
+        var stdout = new ByteArrayOutputStream();
+        int code = Main.run(new String[]{"citation-audit", source.toString(), "json", response.toString()},
+            new PrintStream(stdout), new PrintStream(new ByteArrayOutputStream()));
+        assertEquals(0, code);
+        assertEquals(true, parse(stdout.toString(StandardCharsets.UTF_8)).get("valid").getAsBoolean());
+    }
+
+    private static final class ListOf {
+        static java.util.List<String> ids(String... ids) { return java.util.List.of(ids); }
+    }
+}

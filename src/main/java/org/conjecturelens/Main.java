@@ -23,6 +23,19 @@ public final class Main {
                 out.println("live|live-nano CONFIG FIXTURE prose|json --authorize-live (requires enabled config and confirmed budgets)");
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
+                out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
+                return 0;
+            }
+            if (args.length == 4 && args[0].equals("citation-audit")) {
+                Path sourcePath = Path.of(args[1]).toAbsolutePath().normalize();
+                Path responsePath = Path.of(args[3]).toAbsolutePath().normalize();
+                LiveKeys.noSymlinks(sourcePath); LiveKeys.noSymlinks(responsePath);
+                if (!Files.isRegularFile(sourcePath, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || !Files.isRegularFile(responsePath, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(sourcePath) > 200_000 || Files.size(responsePath) > 200_000)
+                    throw new Failure(Failure.Code.INVALID_FIXTURE);
+                String source = Files.readString(sourcePath), response = Files.readString(responsePath);
+                out.println(Json.encode(CitationGrounding.audit(source, args[2], response)));
                 return 0;
             }
             if (args.length == 2 && args[0].equals("live-check")) {
