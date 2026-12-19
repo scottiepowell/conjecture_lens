@@ -313,3 +313,12 @@ only in explicit measurement mode. One Nano baseline and one Jev routing pass
 share the Nano USD 0.50 budget and durable accounting. No account balance is
 assumed. Measurement mode avoids the unpriced count endpoint by reserving the
 full Nano context allowance and uses native Jev units without invented rates.
+
+### Task 0012 real-source evaluation, 2026-12-19
+
+After confirming the live-measurement PR merged, the user directs proceeding to
+one real-project Nano-only evaluation. The exact source is not yet selected; the
+previously spoken website address could not be opened. Source intake and a separate
+reviewer rubric are prepared in `docs/real-source-evaluation.md`. Do not reuse a
+synthetic fixture as purported real evidence, silently bypass canonical fixture
+checks, or reset the completed experiment's journal and accumulated Nano cost.
