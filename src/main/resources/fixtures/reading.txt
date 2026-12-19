@@ -1,0 +1,3 @@
+[reading-s1; observation] In a fictional survey, 12 of 20 respondents selected print books.
+[reading-s2; observation] Eight of the 20 respondents selected electronic books.
+[reading-s3; qualification] The respondents were volunteers from one fictional club, not a representative sample.

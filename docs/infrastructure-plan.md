@@ -2,7 +2,8 @@
 
 Date: 2026-12-18
 Task: `inbox/0001-infrastructure-experiment-plan.md`
-Status: planning complete; implementation and all external activity deferred.
+Status: original planning complete; Task 0002 authorizes the offline runner foundation.
+Live evaluation and other external activity remain deferred.
 
 ## Purpose and boundaries
 
@@ -204,3 +205,20 @@ The current checkout has an existing `origin` remote, so the original empty-remo
 validation cannot be repeated successfully. Record that exception without removing
 or contacting the remote. All work in this review stays local; publishing still
 requires separate authorization.
+
+### Task 0002 execution clarification, 2026-12-18
+
+The user explicitly confirmed execution of Task 0002 in this session. The immutable
+inbox proposal is unchanged; its approval gate is now satisfied for local code and
+offline tests only. Implementation details and limitations are in `docs/runner.md`;
+the exact toolchain is in `docs/toolchain.md`. The runner packages five synthetic
+candidate fixtures, validates their paired representations, and emits ten planned
+requests with explicit configuration and full-ceiling budget estimates.
+
+Measured input tokens and actual usage/cost/latency remain unknown; offline settings
+and rates are not verified provider parameters. The accounting component is an
+in-memory foundation requiring durable accounting and actual timeout/token-limit
+enforcement in a future provider adapter. Reviewer answers remain separate from
+request construction and the JAR. This work does not meet the live-pilot milestone
+gate. All later-stage implementation statements above describe future milestones
+or the original planning scope, not authorization to perform them now.

@@ -8,3 +8,6 @@ runs/
 *.pem
 *.key
 target/
+
+# Repository-local build tools and dependency cache
+.tools/

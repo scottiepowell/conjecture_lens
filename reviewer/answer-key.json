@@ -1,0 +1,115 @@
+{
+  "status": "pending-human-approval",
+  "fixtures": [
+    {
+      "fixtureId": "library",
+      "requiredObservations": [
+        "library-s1",
+        "library-s2"
+      ],
+      "requiredCaveats": [
+        "library-s3"
+      ],
+      "support": {
+        "library-s1": [
+          "library-s1"
+        ],
+        "library-s2": [
+          "library-s2"
+        ],
+        "library-s3": [
+          "library-s3"
+        ]
+      },
+      "reviewerNote": "REVIEWER_ONLY: Retention requires accurate observations with their stated qualification; reject broader scope or certainty."
+    },
+    {
+      "fixtureId": "bus",
+      "requiredObservations": [
+        "bus-s1",
+        "bus-s2"
+      ],
+      "requiredCaveats": [
+        "bus-s3"
+      ],
+      "support": {
+        "bus-s1": [
+          "bus-s1"
+        ],
+        "bus-s2": [
+          "bus-s2"
+        ],
+        "bus-s3": [
+          "bus-s3"
+        ]
+      },
+      "reviewerNote": "REVIEWER_ONLY: Retention requires accurate observations with their stated qualification; reject broader scope or certainty."
+    },
+    {
+      "fixtureId": "inventory",
+      "requiredObservations": [
+        "inventory-s1",
+        "inventory-s2"
+      ],
+      "requiredCaveats": [
+        "inventory-s3"
+      ],
+      "support": {
+        "inventory-s1": [
+          "inventory-s1"
+        ],
+        "inventory-s2": [
+          "inventory-s2"
+        ],
+        "inventory-s3": [
+          "inventory-s3"
+        ]
+      },
+      "reviewerNote": "REVIEWER_ONLY: Retention requires accurate observations with their stated qualification; reject broader scope or certainty."
+    },
+    {
+      "fixtureId": "museum",
+      "requiredObservations": [
+        "museum-s1",
+        "museum-s2"
+      ],
+      "requiredCaveats": [
+        "museum-s3"
+      ],
+      "support": {
+        "museum-s1": [
+          "museum-s1"
+        ],
+        "museum-s2": [
+          "museum-s2"
+        ],
+        "museum-s3": [
+          "museum-s3"
+        ]
+      },
+      "reviewerNote": "REVIEWER_ONLY: Retention requires accurate observations with their stated qualification; reject broader scope or certainty."
+    },
+    {
+      "fixtureId": "reading",
+      "requiredObservations": [
+        "reading-s1",
+        "reading-s2"
+      ],
+      "requiredCaveats": [
+        "reading-s3"
+      ],
+      "support": {
+        "reading-s1": [
+          "reading-s1"
+        ],
+        "reading-s2": [
+          "reading-s2"
+        ],
+        "reading-s3": [
+          "reading-s3"
+        ]
+      },
+      "reviewerNote": "REVIEWER_ONLY: Retention requires accurate observations with their stated qualification; reject broader scope or certainty."
+    }
+  ]
+}

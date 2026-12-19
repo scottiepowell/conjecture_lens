@@ -1,0 +1,3 @@
+[bus-s1; observation] The fictional route B departs Cedar Square at 08:10 on Mondays.
+[bus-s2; observation] The timetable lists arrival at Lake Stop at 08:35.
+[bus-s3; qualification] Arrival times are scheduled times, not observed or guaranteed travel times.

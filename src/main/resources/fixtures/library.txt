@@ -1,0 +1,3 @@
+[library-s1; observation] The fictional Alder library opens at 09:00 on weekdays.
+[library-s2; observation] It closes at 17:00 on weekdays.
+[library-s3; qualification] These hours exclude public holidays.

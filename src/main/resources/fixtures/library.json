@@ -1,0 +1,1 @@
+{"statements":[{"id":"library-s1","kind":"observation","text":"The fictional Alder library opens at 09:00 on weekdays."},{"id":"library-s2","kind":"observation","text":"It closes at 17:00 on weekdays."},{"id":"library-s3","kind":"qualification","text":"These hours exclude public holidays."}]}

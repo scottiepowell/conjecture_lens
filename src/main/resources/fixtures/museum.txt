@@ -1,0 +1,3 @@
+[museum-s1; observation] The fictional Brook museum recorded 120 entries on Saturday.
+[museum-s2; observation] It recorded 90 entries on Sunday.
+[museum-s3; qualification] Entries may include repeat visits and do not measure unique visitors.

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Conjecture Lens offline status",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "status",
+        "manifest",
+        "requestCount",
+        "actualCalls"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "status": {
+          "const": "planned-offline"
+        },
+        "manifest": {
+          "type": "string",
+          "pattern": "^runs/[0-9a-f-]{36}\\.json$"
+        },
+        "requestCount": {
+          "const": 10
+        },
+        "actualCalls": {
+          "const": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "status",
+        "code"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "status": {
+          "const": "failed"
+        },
+        "code": {
+          "enum": [
+            "INVALID_CONFIG",
+            "INVALID_FIXTURE",
+            "CALL_CAP",
+            "SPEND_CAP",
+            "BUSY",
+            "HALTED",
+            "INVALID_USAGE",
+            "NO_RESERVATION",
+            "IO_ERROR",
+            "USAGE",
+            "INTERNAL_ERROR"
+          ]
+        }
+      }
+    }
+  ]
+}

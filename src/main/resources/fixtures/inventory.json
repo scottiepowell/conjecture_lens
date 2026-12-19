@@ -1,0 +1,1 @@
+{"statements":[{"id":"inventory-s1","kind":"observation","text":"A synthetic count recorded 24 blue notebooks on shelf A."},{"id":"inventory-s2","kind":"observation","text":"The same count recorded 16 green notebooks on shelf A."},{"id":"inventory-s3","kind":"qualification","text":"The count covered shelf A only and excluded damaged stock in storage."}]}
