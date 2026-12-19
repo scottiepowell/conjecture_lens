@@ -60,6 +60,18 @@ final class CitationGrounding {
             String id = matcher.group(1);
             if (source.textById().containsKey(id)) cited.add(id); else unknown.add(id);
         }
+        var bare = new ArrayList<String>(); var malformed = new ArrayList<String>();
+        var bracketSpans = new ArrayList<int[]>();
+        var brackets = Pattern.compile("\\[([^]]*)\\]").matcher(response == null ? "" : response);
+        while (brackets.find()) { String token = brackets.group(1); bracketSpans.add(new int[]{brackets.start(), brackets.end()}); if (!token.matches("(?:ID:\\s*)?[A-Za-z0-9_.-]+")) malformed.add(token); }
+        for (String id : source.ids()) {
+            var occurrences = Pattern.compile("\\b" + Pattern.quote(id) + "\\b").matcher(response == null ? "" : response); boolean outside = false;
+            while (occurrences.find()) {
+                boolean inside = false; for (int[] span : bracketSpans) if (occurrences.start() >= span[0] && occurrences.end() <= span[1]) { inside = true; break; }
+                if (!inside) { outside = true; break; }
+            }
+            if (outside) bare.add(id);
+        }
         var uncited = new ArrayList<String>();
         if (source.idsSupplied()) {
             for (String claim : claims(response == null ? "" : response))
@@ -68,10 +80,11 @@ final class CitationGrounding {
         var valid = new LinkedHashSet<>(cited);
         return object("idsSupplied", source.idsSupplied(), "requestIds", source.ids(),
             "citedIds", List.copyOf(valid), "unknownIds", List.copyOf(new LinkedHashSet<>(unknown)),
-            "uncitedClaims", List.copyOf(uncited), "citationValidity", unknown.isEmpty(),
+            "bareIds", List.copyOf(new LinkedHashSet<>(bare)), "malformedCitations", List.copyOf(malformed),
+            "uncitedClaims", List.copyOf(uncited), "citationValidity", unknown.isEmpty() && bare.isEmpty() && malformed.isEmpty(),
             "claimsRequireCitations", source.idsSupplied(),
             "claimSupport", "unverified; ID validity does not establish semantic support",
-            "valid", unknown.isEmpty() && uncited.isEmpty());
+            "valid", unknown.isEmpty() && bare.isEmpty() && malformed.isEmpty() && uncited.isEmpty());
     }
 
     private static List<String> claims(String response) {
