@@ -46,7 +46,9 @@ public final class Main {
                 LiveConfig config = LiveConfig.read(Path.of(args[1]));
                 var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC); config.requireReady(today);
                 CarryForwardBudget.Plan plan = CarryForwardBudget.readPlan(Path.of(args[2]));
-                CarryForwardBudget.Snapshot prior = plan.nestedJournal2() != null
+                CarryForwardBudget.Snapshot prior = plan.rootJournal() != null
+                    ? AccountingChain.verifyTree(plan.rootJournal(), plan.rootFingerprint(), plan.ceilingUsd())
+                    : plan.nestedJournal2() != null
                     ? AccountingChain.verifyRecursive(plan.priorJournals().get(0), plan.fingerprints().get(0), plan.priorJournals().get(1), plan.fingerprints().get(1), plan.nestedJournal(), plan.nestedFingerprint(), plan.nestedJournal2(), plan.nestedFingerprint2(), plan.ceilingUsd())
                     : plan.nestedJournal() == null
                     ? CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd())
@@ -78,7 +80,9 @@ public final class Main {
                 LiveConfig config = LiveConfig.read(Path.of(args[1]));
                 var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC); config.requireReady(today);
                 CarryForwardBudget.Plan plan = CarryForwardBudget.readPlan(Path.of(args[2]));
-                CarryForwardBudget.Snapshot prior = plan.nestedJournal2() != null
+                CarryForwardBudget.Snapshot prior = plan.rootJournal() != null
+                    ? AccountingChain.verifyTree(plan.rootJournal(), plan.rootFingerprint(), plan.ceilingUsd())
+                    : plan.nestedJournal2() != null
                     ? AccountingChain.verifyRecursive(plan.priorJournals().get(0), plan.fingerprints().get(0), plan.priorJournals().get(1), plan.fingerprints().get(1), plan.nestedJournal(), plan.nestedFingerprint(), plan.nestedJournal2(), plan.nestedFingerprint2(), plan.ceilingUsd())
                     : plan.nestedJournal() == null
                     ? CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd())

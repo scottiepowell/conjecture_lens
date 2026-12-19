@@ -136,6 +136,11 @@ class CarryForwardBudgetTest {
             Path.of(snapshot.journals().get(1).path()), snapshot.journals().get(1).fingerprint(), nested, nestedFp, nested2, nestedFp2, CEILING);
         assertEquals(new BigDecimal("0.00371870"), recursive.settledUsd());
         assertEquals(new BigDecimal("0.49628130"), recursive.remainingUsd());
+        var tree = AccountingChain.verifyTree(nested2, nestedFp2, CEILING);
+        assertEquals(new BigDecimal("0.00371870"), tree.settledUsd());
+        String cycle = h2.replace(snapshot.journals().get(0).path(), nested2.toString());
+        Files.writeString(nested2, cycle + "\n" + r2 + "\n" + s2 + "\n");
+        assertThrows(Failure.class, () -> AccountingChain.verifyTree(nested2, nestedFp2, CEILING));
     }
 
     @Test void realCliCarryPathUsesSharedScopeAndKeepsPriorJournalsUntouched() throws Exception {
