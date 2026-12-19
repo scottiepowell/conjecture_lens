@@ -30,19 +30,31 @@
           "minimum": 0
         },
         "estimatedUsd": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "unknownHeldUsd": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "remainingUsd": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "minimum": 0
         },
         "maxSpendUsd": {
-          "type": "number",
+          "type": [
+            "number",
+            "null"
+          ],
           "exclusiveMinimum": 0
         },
         "maxCalls": {
@@ -105,7 +117,10 @@
                 "minimum": 0
               },
               "estimatedUsd": {
-                "type": "number",
+                "type": [
+                  "number",
+                  "null"
+                ],
                 "minimum": 0
               }
             }
@@ -204,6 +219,13 @@
                   "minimum": 0
                 },
                 "maxInputTokensPerRun": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1
+                },
+                "inputTokensPerRunBaseline": {
                   "type": "integer",
                   "minimum": 1
                 }
@@ -298,7 +320,10 @@
           ]
         },
         "condition": {
-          "const": "jev-routed-exploratory"
+          "enum": [
+            "jev-routed-exploratory",
+            "nano-only"
+          ]
         },
         "fixtureId": {
           "enum": [
@@ -321,6 +346,76 @@
         },
         "usage": {
           "$ref": "#/$defs/usage"
+        },
+        "passUsage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "dispatchReservations",
+            "settledCalls",
+            "inputTokens",
+            "outputTokens",
+            "totalTokens",
+            "jevInputTokens",
+            "jevChargedTokens",
+            "jevChargedCredits",
+            "jevInputBaseline",
+            "jevAboveBaseline",
+            "nanoEstimatedUsd",
+            "jevEstimatedUsd"
+          ],
+          "properties": {
+            "dispatchReservations": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "settledCalls": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "inputTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "outputTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "totalTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "jevInputTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "jevChargedTokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "jevChargedCredits": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "jevInputBaseline": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "jevAboveBaseline": {
+              "type": "boolean"
+            },
+            "nanoEstimatedUsd": {
+              "type": "number",
+              "minimum": 0
+            },
+            "jevEstimatedUsd": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
         }
       }
     }

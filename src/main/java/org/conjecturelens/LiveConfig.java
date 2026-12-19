@@ -24,6 +24,8 @@ final class LiveConfig {
         this.fields = Map.copyOf(fields);
         var required = new java.util.HashSet<>(fields.keySet());
         required.remove("jevMaxInputTokensPerRun");
+        required.remove("measurementMode");
+        if (!Set.of("true", "false").contains(fields.getOrDefault("measurementMode", "false"))) invalid();
         if (!required.equals(KEYS)) invalid();
         for (String key : List.of("liveEnabled", "fixturesApproved", "ratesConfirmed"))
             if (!Set.of("true", "false").contains(fields.get(key))) invalid();
@@ -65,8 +67,8 @@ final class LiveConfig {
         var blockers = new ArrayList<String>();
         for (String key : List.of("liveEnabled", "fixturesApproved", "ratesConfirmed"))
             if (!get(key).equals("true")) blockers.add(key);
-        KEYS.stream().sorted().filter(k -> !k.equals("maxSpendUsd") && get(k).equals("UNSET")).forEach(blockers::add);
-        if (integer("jevMaxInputTokensPerRun") < 32000) blockers.add("jevInputCapUnverifiable");
+        KEYS.stream().sorted().filter(k -> !optionalAccounting(k) && get(k).equals("UNSET")).forEach(blockers::add);
+        if (!measurementMode() && integer("jevMaxInputTokensPerRun") < 32000) blockers.add("jevInputCapUnverifiable");
         if (!today.isBefore(RETIREMENT)) blockers.add("nanoModelRetired");
         return blockers;
     }
@@ -77,9 +79,11 @@ final class LiveConfig {
         if (rates.isAfter(today) || rates.isBefore(today.minusDays(31))) invalid();
     }
     void requireAccounting() {
-        if (fields.entrySet().stream().anyMatch(e -> !e.getKey().equals("maxSpendUsd") && e.getValue().equals("UNSET"))) throw new Failure(Failure.Code.LIVE_DISABLED);
+        if (fields.entrySet().stream().anyMatch(e -> !optionalAccounting(e.getKey()) && e.getValue().equals("UNSET"))) throw new Failure(Failure.Code.LIVE_DISABLED);
         if (integer("nanoMaxOutputTokens") < 16 || integer("nanoMaxOutputTokens") > 128000
             || integer("nanoMaxInputTokens") > 400000 - integer("nanoMaxOutputTokens")
+            || (measurementMode() && integer("nanoMaxInputTokens") != 400000 - integer("nanoMaxOutputTokens"))
+            || (measurementMode() && unpricedJev() && !get("maxSpendUsd").equals("UNSET"))
             || integer("timeoutSeconds") > 300 || integer("maxCalls") > 10000) invalid();
     }
     Map<String, Object> check(LocalDate today) {
@@ -89,7 +93,21 @@ final class LiveConfig {
             "blockers", blockers, "nanoModel", NANO, "nanoRetirement", RETIREMENT.toString(),
             "jevModel", get("jevModel"), "actualCalls", 0, "credentialsChecked", false);
     }
+    boolean measurementMode() { return fields.getOrDefault("measurementMode", "false").equals("true"); }
+    boolean optionalAccounting(String key) {
+        return key.equals("maxSpendUsd") || measurementMode() && Set.of("jevInputUsdPerMillion", "jevCreditUsd", "nanoCountUsdPerCall").contains(key);
+    }
+    boolean unpricedJev() { return get("jevInputUsdPerMillion").equals("UNSET") || get("jevCreditUsd").equals("UNSET"); }
+    BigDecimal rateOrNull(String key) { return get(key).equals("UNSET") ? null : decimal(key); }
+    BigDecimal countAllowance() { return measurementMode() ? BigDecimal.ZERO : decimal("nanoCountUsdPerCall"); }
+    BigDecimal jevCost(int tokens, int credits) {
+        // Internal arithmetic excludes unpriced Jev; reports explicitly expose null USD.
+        if (unpricedJev()) return BigDecimal.ZERO;
+        return decimal("jevInputUsdPerMillion").multiply(BigDecimal.valueOf(tokens)).movePointLeft(6)
+            .add(decimal("jevCreditUsd").multiply(BigDecimal.valueOf(credits)));
+    }
     BigDecimal combinedCap() {
+        if (measurementMode() && unpricedJev()) return decimal("nanoMaxSpendUsd");
         if (!get("maxSpendUsd").equals("UNSET")) return decimal("maxSpendUsd");
         // Derive a conservative total from the separately authorized provider limits.
         return decimal("nanoMaxSpendUsd")
@@ -101,7 +119,7 @@ final class LiveConfig {
             .add(decimal("nanoOutputUsdPerMillion").multiply(BigDecimal.valueOf(output))).movePointLeft(6);
     }
     BigDecimal nanoAllowance() { return nanoCost(integer("nanoMaxInputTokens"), integer("nanoMaxOutputTokens")); }
-    BigDecimal jevAllowance() { return decimal("jevInputUsdPerMillion").multiply(new BigDecimal("0.032")).max(decimal("jevCreditUsd")); }
+    BigDecimal jevAllowance() { if (measurementMode() && unpricedJev()) return BigDecimal.ZERO; return decimal("jevInputUsdPerMillion").multiply(new BigDecimal("0.032")).max(decimal("jevCreditUsd")); }
     String fingerprint() {
         var identity = new java.util.TreeMap<>(fields);
         for (String gate : List.of("liveEnabled", "fixturesApproved", "ratesConfirmed")) identity.remove(gate);

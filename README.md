@@ -6,7 +6,9 @@ qualifications, and source support across prose and labeled JSON representations
 Status: Task 0002 implements a local Java/Maven offline request planner and budget
 accounting foundation. See [build and usage instructions](docs/runner.md).
 Task 0004 adds [mock Nano/Jev staging and budget estimation](docs/mock-staging.md)
-with documented fake markers. Task 0007 adds [Jev routing, Nano wiring, and usage tracking](docs/live-routing.md). Live calls are disabled pending spending/rate settings and fixture approval; no live pilot has run.
+with documented fake markers. Task 0007 adds [Jev routing, Nano wiring, and usage tracking](docs/live-routing.md). Task 0011 completes the first live synthetic usage measurement: one Nano baseline
+and one Jev-routed pass. See the [measured results](outbox/0011-execute-synthetic-usage-measurement-result.md).
+Live activation is disabled again after the bounded experiment.
 Routine authorized mailbox tasks are validated, committed, and pushed to the
 current origin branch. Pull requests are reserved for major changes.
 

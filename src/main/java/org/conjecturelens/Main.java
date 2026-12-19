@@ -19,7 +19,7 @@ public final class Main {
                 out.println("Usage: java -jar conjecture-lens-0.1.0.jar plan CONFIG.properties");
                 out.println("Also: estimate NANO_CONFIG JEV_CONFIG SCENARIO, or stage NANO_CONFIG JEV_CONFIG SCENARIO FAKE_KEYS");
                 out.println("Plan/estimate/stage stay offline. Live: live-check CONFIG; live-usage CONFIG;");
-                out.println("live CONFIG FIXTURE prose|json --authorize-live (requires enabled config and confirmed budgets)");
+                out.println("live|live-nano CONFIG FIXTURE prose|json --authorize-live (requires enabled config and confirmed budgets)");
                 return 0;
             }
             if (args.length == 2 && args[0].equals("live-check")) {
@@ -34,16 +34,19 @@ public final class Main {
                 }
                 return 0;
             }
-            if (args.length == 5 && args[0].equals("live") && args[4].equals("--authorize-live")) {
+            if (args.length == 5 && (args[0].equals("live") || args[0].equals("live-nano")) && args[4].equals("--authorize-live")) {
                 LiveConfig config = LiveConfig.read(Path.of(args[1]));
                 var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
                 config.requireReady(today);
                 var fixture = LivePipeline.fixture(args[2], args[3]);
                 LiveKeys keys = LiveKeys.read(config);
                 try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
-                    ledger.ensureRouteRoom();
+                    boolean nanoOnly = args[0].equals("live-nano");
+                    if (nanoOnly) ledger.ensureNanoRoom(); else ledger.ensureRouteRoom();
                     try (var transport = new ProviderTransport.Https(config.integer("timeoutSeconds"))) {
-                        out.println(Json.encode(new LivePipeline(config, keys, transport, ledger).run(fixture, args[3], today)));
+                        var pipeline = new LivePipeline(config, keys, transport, ledger);
+                        out.println(Json.encode(nanoOnly ? pipeline.runNanoOnly(fixture, args[3], today)
+                            : pipeline.run(fixture, args[3], today)));
                     }
                 }
                 return 0;

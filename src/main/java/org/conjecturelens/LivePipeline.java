@@ -12,12 +12,13 @@ import static org.conjecturelens.Fixtures.object;
 import static org.conjecturelens.WireJson.*;
 import static org.conjecturelens.ProviderTransport.Endpoint;
 
-/** One fixture/representation per explicit invocation; this is a separate routed condition. */
+/** One canonical fixture/representation per explicitly authorized invocation. */
 final class LivePipeline {
     private final LiveConfig config;
     private final LiveKeys keys;
     private final ProviderTransport transport;
     private final LiveLedger ledger;
+    private int passStart;
     LivePipeline(LiveConfig config, LiveKeys keys, ProviderTransport transport, LiveLedger ledger) {
         this.config = config; this.keys = keys; this.transport = transport; this.ledger = ledger;
     }
@@ -28,6 +29,7 @@ final class LivePipeline {
     }
     Map<String, Object> run(Fixtures.Fixture fixture, String representation, LocalDate today) throws IOException {
         config.requireReady(today);
+        passStart = ledger.dispatchCount();
         // Reject noncanonical objects even from an internal caller.
         if (!fixture(fixture.id(), representation).equals(fixture)) throw new Failure(Failure.Code.INVALID_FIXTURE);
         ledger.ensureRouteRoom();
@@ -54,8 +56,7 @@ final class LivePipeline {
         if (input > 32000 || output > 32000 ||
             !(wallet.equals("tokens") && charged == input && credits == 0
               || wallet.equals("credits") && charged == 0 && credits == 1)) bad();
-        BigDecimal cost = config.decimal("jevInputUsdPerMillion").multiply(BigDecimal.valueOf(charged)).movePointLeft(6)
-            .add(config.decimal("jevCreditUsd").multiply(BigDecimal.valueOf(credits)));
+        BigDecimal cost = config.jevCost(charged, credits);
         JsonObject answer = obj(obj(jev, "answers"), "route");
         if (!str(answer, "type").equals("choice")) bad();
         String choice = str(answer, "choice");
@@ -70,17 +71,37 @@ final class LivePipeline {
         ledger.settle(jevId, cost, usage(input, output, 0, charged, credits),
             object("id", responseId, "model", build, "choice", choice, "confidence", confidence,
                 "nanoProbability", nanoProbability, "route", useNano ? "nano" : "review", "elapsedMillis", elapsed(started)));
-        if (!useNano) return status("review", fixture.id(), representation);
+        if (!useNano) return status("review", fixture.id(), representation, "jev-routed-exploratory");
+        return generateNano(fixture, representation, source, metadata, "jev-routed-exploratory");
+    }
+    Map<String, Object> runNanoOnly(Fixtures.Fixture fixture, String representation, LocalDate today) throws IOException {
+        config.requireReady(today);
+        passStart = ledger.dispatchCount();
+        if (!fixture(fixture.id(), representation).equals(fixture)) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        ledger.ensureNanoRoom();
+        String source = representation.equals("prose") ? fixture.prose() : fixture.json();
+        var metadata = object("condition", "nano-only", "fixtureId", fixture.id(),
+            "fixtureSha256", fixture.hash(), "representation", representation, "promptVersion", "route-1",
+            "nanoModel", config.get("nanoModel"));
+        return generateNano(fixture, representation, source, metadata, "nano-only");
+    }
+    private Map<String, Object> generateNano(Fixtures.Fixture fixture, String representation, String source,
+            Map<String, Object> metadata, String condition) throws IOException {
 
-        // Count exactly the same instructions, source and tools that will be generated.
+        // Normal mode counts the exact payload; measurement mode reserves the full context instead.
         Map<String, Object> nanoRequest = object("model", config.get("nanoModel"), "instructions", Planner.INSTRUCTION,
             "input", source, "tools", List.of(), "tool_choice", "none");
-        String countId = ledger.reserve("nano-count", config.decimal("nanoCountUsdPerCall"), metadata);
-        started = System.nanoTime();
-        JsonObject counted = post(Endpoint.COUNT, countId, Json.encode(nanoRequest));
-        int tokens = count(counted, "input_tokens");
-        ledger.settle(countId, config.decimal("nanoCountUsdPerCall"), usage(tokens, 0, 0, 0, 0), object("elapsedMillis", elapsed(started)));
-        if (tokens > config.integer("nanoMaxInputTokens")) throw new Failure(Failure.Code.INVALID_USAGE);
+        int tokens = -1;
+        long started;
+        if (!config.measurementMode()) {
+            String countId = ledger.reserve("nano-count", config.decimal("nanoCountUsdPerCall"), metadata);
+            started = System.nanoTime();
+            JsonObject counted = post(Endpoint.COUNT, countId, Json.encode(nanoRequest));
+            tokens = count(counted, "input_tokens");
+            ledger.settle(countId, config.decimal("nanoCountUsdPerCall"), usage(tokens, 0, 0, 0, 0),
+                object("elapsedMillis", elapsed(started)));
+            if (tokens > config.integer("nanoMaxInputTokens")) throw new Failure(Failure.Code.INVALID_USAGE);
+        }
         nanoRequest.put("max_output_tokens", config.integer("nanoMaxOutputTokens"));
         nanoRequest.put("store", false);
         nanoRequest.put("stream", false);
@@ -98,7 +119,7 @@ final class LivePipeline {
         int ni = count(nanoUsage, "input_tokens"), no = count(nanoUsage, "output_tokens");
         int cached = count(obj(nanoUsage, "input_tokens_details"), "cached_tokens");
         int reasoning = count(obj(nanoUsage, "output_tokens_details"), "reasoning_tokens");
-        if (ni != tokens || ni > config.integer("nanoMaxInputTokens") || no > config.integer("nanoMaxOutputTokens")
+        if ((!config.measurementMode() && ni != tokens) || ni > config.integer("nanoMaxInputTokens") || no > config.integer("nanoMaxOutputTokens")
             || cached > ni || reasoning > no || count(nanoUsage, "total_tokens") != ni + no) bad();
         StringBuilder text = new StringBuilder();
         boolean refused = false;
@@ -125,17 +146,17 @@ final class LivePipeline {
         ledger.settle(nanoId, config.nanoCost(ni, no), usage(ni, no, cached, 0, 0),
             object("id", nanoResponseId, "model", config.get("nanoModel"), "status", outcome,
                 "text", text.toString(), "reasoningTokens", reasoning, "elapsedMillis", elapsed(started)));
-        return status(outcome, fixture.id(), representation);
+        return status(outcome, fixture.id(), representation, condition);
     }
     private JsonObject post(Endpoint endpoint, String id, String body) {
         String response = transport.post(endpoint, keys.forEndpoint(endpoint), id, body, config.integer("timeoutSeconds"));
         if (keys.appearsIn(response)) bad();
         return parse(response);
     }
-    private Map<String, Object> status(String outcome, String fixture, String representation) {
+    private Map<String, Object> status(String outcome, String fixture, String representation, String condition) {
         return object("schemaVersion", 1, "status", "live-result", "outcome", outcome,
-            "condition", "jev-routed-exploratory", "fixtureId", fixture, "representation", representation,
-            "ledger", java.nio.file.Path.of(config.get("ledgerDirectory"), "usage.jsonl").toString(), "usage", ledger.report());
+            "condition", condition, "fixtureId", fixture, "representation", representation,
+            "ledger", java.nio.file.Path.of(config.get("ledgerDirectory"), "usage.jsonl").toString(), "usage", ledger.report(), "passUsage", ledger.passReport(passStart));
     }
     private static BigDecimal probability(JsonObject o, String name) {
         BigDecimal p = number(o, name);
