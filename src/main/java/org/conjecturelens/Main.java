@@ -13,7 +13,8 @@ public final class Main {
     private Main() {}
     public static void main(String[] args) { System.exit(run(args, System.out, System.err)); }
 
-    static int run(String[] args, PrintStream out, PrintStream err) {
+    static int run(String[] args, PrintStream out, PrintStream err) { return run(args, out, err, null); }
+    static int run(String[] args, PrintStream out, PrintStream err, ProviderTransport injectedTransport) {
         try {
             if (args.length == 1 && args[0].equals("--help")) {
                 out.println("Usage: java -jar conjecture-lens-0.1.0.jar plan CONFIG.properties");
@@ -21,6 +22,7 @@ public final class Main {
                 out.println("Plan/estimate/stage stay offline. Live: live-check CONFIG; live-usage CONFIG;");
                 out.println("live|live-nano CONFIG FIXTURE prose|json --authorize-live (requires enabled config and confirmed budgets)");
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
+                out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 return 0;
             }
             if (args.length == 2 && args[0].equals("live-check")) {
@@ -44,7 +46,7 @@ public final class Main {
                 try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
                     boolean nanoOnly = args[0].equals("live-nano");
                     if (nanoOnly) ledger.ensureNanoRoom(); else ledger.ensureRouteRoom();
-                    try (var transport = new ProviderTransport.Https(config.integer("timeoutSeconds"))) {
+                    try (var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                         var pipeline = new LivePipeline(config, keys, transport, ledger);
                         out.println(Json.encode(nanoOnly ? pipeline.runNanoOnly(fixture, args[3], today)
                             : pipeline.run(fixture, args[3], today)));
@@ -63,10 +65,29 @@ public final class Main {
                 String sourceHash = Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 LiveKeys keys = LiveKeys.read(config);
                 try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
-                    try (var transport = new ProviderTransport.Https(config.integer("timeoutSeconds"))) {
+                    try (var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                         var pipeline = new LivePipeline(config, keys, transport, ledger);
                         out.println(Json.encode(pipeline.runNanoSource(source, sourcePath.getFileName().toString(), args[3], sourceHash, today)));
                     }
+                }
+                return 0;
+            }
+            if (args.length == 6 && args[0].equals("live-source-nano-carry") && args[5].equals("--authorize-live")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+                config.requireReady(today);
+                CarryForwardBudget.Plan plan = CarryForwardBudget.readPlan(Path.of(args[2]));
+                CarryForwardBudget.Snapshot prior = CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd());
+                Path sourcePath = Path.of(args[3]).toAbsolutePath().normalize();
+                LiveKeys.noSymlinks(sourcePath);
+                if (!Files.isRegularFile(sourcePath) || Files.size(sourcePath) > 200_000) throw new Failure(Failure.Code.INVALID_FIXTURE);
+                String source = Files.readString(sourcePath);
+                String sourceHash = Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                LiveKeys keys = LiveKeys.read(config);
+                try (var ledger = CarryForwardBudget.open(plan.scopeLedger(), prior, plan.allowanceUsd(), plan.maxNewCalls());
+                     var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
+                    var pipeline = new LivePipeline(config, keys, transport, ledger);
+                    out.println(Json.encode(pipeline.runNanoSource(source, sourcePath.getFileName().toString(), args[4], sourceHash, today)));
                 }
                 return 0;
             }

@@ -1,0 +1,5 @@
+“The instrument measured Io’s thermal emission at depths ranging from a few inches down to tens of feet. Everywhere we looked, we found the temperature rising by more than 40 degrees Fahrenheit just several feet into the surface — a gradient far steeper than solar heating alone can explain,” said Shannon Brown, the paper’s lead author at NASA’s Jet Propulsion Laboratory in Southern California.
+
+The data suggests two possible explanations. First, heat could be rising steadily through a conductive crust. While this background heat flow — measured at 1 to 3 watts per square meter — is relatively gentle on a local scale (roughly equivalent to a small nightlight glowing under every square yard), across the entire moon it represents a release of energy up to 30 times Earth’s average.
+
+Alternatively, the signal could be coming from cooling lava flows, capped by roughly 30 to 35 feet (9 to 11 meters) of solidified crust, that cover about 10% of the moon’s surface at any given time.

@@ -17,9 +17,9 @@ final class LivePipeline {
     private final LiveConfig config;
     private final LiveKeys keys;
     private final ProviderTransport transport;
-    private final LiveLedger ledger;
+    private final UsageLedger ledger;
     private int passStart;
-    LivePipeline(LiveConfig config, LiveKeys keys, ProviderTransport transport, LiveLedger ledger) {
+    LivePipeline(LiveConfig config, LiveKeys keys, ProviderTransport transport, UsageLedger ledger) {
         this.config = config; this.keys = keys; this.transport = transport; this.ledger = ledger;
     }
     static Fixtures.Fixture fixture(String id, String representation) throws IOException {
@@ -119,7 +119,7 @@ final class LivePipeline {
         nanoRequest.put("stream", false);
         nanoRequest.put("truncation", "disabled");
         nanoRequest.put("service_tier", "default");
-        String nanoId = ledger.reserve("nano", config.nanoAllowance(), metadata);
+        String nanoId = ledger.reserve("nano", ledger.nanoAllowance(), metadata);
         started = System.nanoTime();
         JsonObject nano = post(Endpoint.NANO, nanoId, Json.encode(nanoRequest));
         if (!str(nano, "model").equals(config.get("nanoModel"))) bad();
@@ -168,7 +168,7 @@ final class LivePipeline {
     private Map<String, Object> status(String outcome, String fixture, String representation, String condition) {
         return object("schemaVersion", 1, "status", "live-result", "outcome", outcome,
             "condition", condition, "fixtureId", fixture, "representation", representation,
-            "ledger", java.nio.file.Path.of(config.get("ledgerDirectory"), "usage.jsonl").toString(), "usage", ledger.report(), "passUsage", ledger.passReport(passStart));
+            "ledger", ledger.ledgerPath(), "usage", ledger.report(), "passUsage", ledger.passReport(passStart));
     }
     private static BigDecimal probability(JsonObject o, String name) {
         BigDecimal p = number(o, name);
