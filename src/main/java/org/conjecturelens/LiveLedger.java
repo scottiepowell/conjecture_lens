@@ -22,7 +22,7 @@ import static org.conjecturelens.Fixtures.object;
 import static org.conjecturelens.WireJson.*;
 
 /** Append-only journal: force reservation to disk BEFORE dispatch; unknowns remain held. */
-final class LiveLedger implements AutoCloseable {
+final class LiveLedger implements UsageLedger {
     private final FileChannel file;
     private final FileLock lock;
     private final LiveConfig config;
@@ -119,12 +119,12 @@ final class LiveLedger implements AutoCloseable {
         if (additionalCalls > config.integer("maxCalls") - calls) throw new Failure(Failure.Code.CALL_CAP);
         if (estimated.add(allowance).compareTo(config.combinedCap()) > 0) throw new Failure(Failure.Code.SPEND_CAP);
     }
-    void ensureNanoRoom() {
+    @Override public void ensureNanoRoom() {
         BigDecimal allowance = config.nanoAllowance().add(config.countAllowance());
         ensureRoom(config.measurementMode() ? 1 : 2, allowance);
         ensureProviderRoom("nano", allowance);
     }
-    void ensureRouteRoom() {
+    @Override public void ensureRouteRoom() {
         ensureRoom(config.measurementMode() ? 2 : 3, config.jevAllowance().add(config.nanoAllowance()).add(config.countAllowance()));
         ensureProviderRoom("jev", config.jevAllowance());
         ensureProviderRoom("nano", config.nanoAllowance().add(config.countAllowance()));
@@ -141,7 +141,7 @@ final class LiveLedger implements AutoCloseable {
                 throw new Failure(Failure.Code.SPEND_CAP);
         } else throw new Failure(Failure.Code.INVALID_CONFIG);
     }
-    String reserve(String provider, BigDecimal allowance, Map<String, Object> metadata) throws IOException {
+    @Override public String reserve(String provider, BigDecimal allowance, Map<String, Object> metadata) throws IOException {
         ensureRoom(1, allowance);
         ensureProviderRoom(provider, allowance);
         String id = UUID.randomUUID().toString();
@@ -152,7 +152,7 @@ final class LiveLedger implements AutoCloseable {
         if (provider.equals("jev")) jevCalls++;
         return id;
     }
-    void settle(String id, BigDecimal cost, Map<String, Object> usage, Map<String, Object> result) throws IOException {
+    @Override public void settle(String id, BigDecimal cost, Map<String, Object> usage, Map<String, Object> result) throws IOException {
         var record = object("event", "settle", "id", id, "estimatedUsd", cost, "usage", usage, "result", result);
         JsonObject e = parse(Json.encode(record));
         validateSettlement(e);
@@ -189,8 +189,9 @@ final class LiveLedger implements AutoCloseable {
             file.force(true);
         } catch (IOException e) { poisoned = true; throw e; }
     }
-    int dispatchCount() { return calls; }
-    Map<String, Object> passReport(int afterSequence) {
+    @Override public int dispatchCount() { return calls; }
+    @Override public BigDecimal nanoAllowance() { return config.nanoAllowance(); }
+    @Override public Map<String, Object> passReport(int afterSequence) {
         long input = 0, output = 0, jevInput = 0, chargedTokens = 0, credits = 0;
         BigDecimal nanoCost = BigDecimal.ZERO, jevCost = BigDecimal.ZERO;
         int completed = 0;
@@ -216,7 +217,7 @@ final class LiveLedger implements AutoCloseable {
             "jevAboveBaseline", jevInput > config.integer("jevMaxInputTokensPerRun"),
             "nanoEstimatedUsd", nanoCost, "jevEstimatedUsd", config.unpricedJev() ? null : jevCost);
     }
-    Map<String, Object> report() {
+    @Override public Map<String, Object> report() {
         var providers = new ArrayList<Map<String, Object>>();
         for (String provider : List.of("jev", "nano-count", "nano")) {
             int completed = 0;
@@ -253,5 +254,6 @@ final class LiveLedger implements AutoCloseable {
             "maxSpendUsd", config.unpricedJev() ? null : config.combinedCap(), "maxCalls", config.integer("maxCalls"),
             "halted", pending != null || poisoned, "billedUsd", null, "providers", providers, "providerLimits", limits);
     }
+    @Override public String ledgerPath() { return Path.of(config.get("ledgerDirectory"), "usage.jsonl").toString(); }
     @Override public void close() throws IOException { try { lock.release(); } finally { file.close(); } }
 }

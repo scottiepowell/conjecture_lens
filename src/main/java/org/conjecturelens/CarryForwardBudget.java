@@ -22,11 +22,38 @@ import static org.conjecturelens.Fixtures.object;
 import static org.conjecturelens.WireJson.*;
 
 /** Offline carry-forward scope linking immutable journals before any new dispatch. */
-final class CarryForwardBudget implements AutoCloseable {
+final class CarryForwardBudget implements UsageLedger {
+    record Plan(List<Path> priorJournals, List<String> fingerprints, Path scopeLedger,
+                BigDecimal ceilingUsd, BigDecimal allowanceUsd, int maxNewCalls) {}
     record Prior(String path, String fingerprint, BigDecimal settledUsd, BigDecimal heldUsd, int dispatches) {}
     record Snapshot(List<Prior> journals, BigDecimal settledUsd, BigDecimal heldUsd, int dispatches,
                     BigDecimal ceilingUsd) {
         BigDecimal remainingUsd() { return ceilingUsd.subtract(settledUsd).subtract(heldUsd); }
+    }
+
+    static Plan readPlan(Path path) throws IOException {
+        LiveKeys.noSymlinks(path);
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                || !Files.getPosixFilePermissions(path).equals(PosixFilePermissions.fromString("rw-------")))
+            throw new Failure(Failure.Code.IO_ERROR);
+        var values = Fields.read(Files.newBufferedReader(path), Failure.Code.INVALID_CONFIG);
+        if (!values.keySet().equals(Set.of("priorJournal1", "priorFingerprint1", "priorJournal2", "priorFingerprint2",
+                "scopeLedger", "cumulativeCapUsd", "nanoAllowanceUsd", "maxNewCalls"))) throw new Failure(Failure.Code.INVALID_CONFIG);
+        Path first = Path.of(values.get("priorJournal1")).toAbsolutePath().normalize();
+        Path second = Path.of(values.get("priorJournal2")).toAbsolutePath().normalize();
+        Path scope = Path.of(values.get("scopeLedger")).toAbsolutePath().normalize();
+        BigDecimal cap = decimalValue(values.get("cumulativeCapUsd"));
+        BigDecimal allowance = decimalValue(values.get("nanoAllowanceUsd"));
+        int calls;
+        try { calls = Integer.parseInt(values.get("maxNewCalls")); } catch (RuntimeException e) { throw new Failure(Failure.Code.INVALID_CONFIG); }
+        if (cap.signum() <= 0 || allowance.signum() <= 0 || calls <= 0 || calls > 8
+                || !values.get("priorFingerprint1").matches("[0-9a-f]{64}")
+                || !values.get("priorFingerprint2").matches("[0-9a-f]{64}")) throw new Failure(Failure.Code.INVALID_CONFIG);
+        return new Plan(List.of(first, second), List.of(values.get("priorFingerprint1"), values.get("priorFingerprint2")), scope, cap, allowance, calls);
+    }
+    private static BigDecimal decimalValue(String value) {
+        try { BigDecimal n = new BigDecimal(value); if (n.signum() < 0 || n.scale() > 12 || n.precision() > 24) throw new RuntimeException(); return n; }
+        catch (RuntimeException e) { throw new Failure(Failure.Code.INVALID_CONFIG); }
     }
 
     private final FileChannel file;
@@ -38,6 +65,7 @@ final class CarryForwardBudget implements AutoCloseable {
     private final int maxNewCalls;
     private final String scopeFingerprint;
     private final Set<String> ids = new HashSet<>();
+    private final List<JsonObject> settled = new ArrayList<>();
     private JsonObject pending;
     private BigDecimal newEstimated = BigDecimal.ZERO;
     private int calls;
@@ -138,30 +166,49 @@ final class CarryForwardBudget implements AutoCloseable {
             } else if ("settle".equals(kind)) {
                 if (pending == null || !strSafe(pending, "id").equals(strSafe(e, "id"))) throw new Failure(Failure.Code.HALTED);
                 BigDecimal cost = numberSafe(e, "estimatedUsd"); if (cost.signum() < 0 || cost.compareTo(allowance) > 0) throw new Failure(Failure.Code.HALTED);
-                newEstimated = newEstimated.add(cost); pending = null;
+                newEstimated = newEstimated.add(cost); settled.add(e); pending = null;
             } else throw new Failure(Failure.Code.HALTED);
         }
         this.pending = pending;
         if (pending != null || calls > maxNewCalls || prior.settledUsd().add(prior.heldUsd()).add(newEstimated).compareTo(ceiling) > 0) throw new Failure(Failure.Code.HALTED);
     }
 
-    void ensureNanoRoom() {
+    @Override public void ensureNanoRoom() {
         if (pending != null) throw new Failure(Failure.Code.HALTED);
         if (calls >= maxNewCalls) throw new Failure(Failure.Code.CALL_CAP);
         if (prior.settledUsd().add(prior.heldUsd()).add(newEstimated).add(allowance).compareTo(ceiling) > 0) throw new Failure(Failure.Code.SPEND_CAP);
     }
-    String reserveNano(Map<String, Object> metadata) throws IOException {
+    @Override public BigDecimal nanoAllowance() { return allowance; }
+    @Override public void ensureRouteRoom() { throw new Failure(Failure.Code.LIVE_DISABLED); }
+    @Override public String reserve(String provider, BigDecimal requested, Map<String, Object> metadata) throws IOException {
+        if (!"nano".equals(provider) || requested == null || requested.compareTo(allowance) != 0)
+            throw new Failure(Failure.Code.LIVE_DISABLED);
         ensureNanoRoom(); String id = UUID.randomUUID().toString();
         var event = object("event", "reserve", "id", id, "sequence", calls + 1, "provider", "nano", "allowanceUsd", allowance, "metadata", metadata == null ? Map.of() : metadata);
         append(event); pending = parse(Json.encode(event)); ids.add(id); calls++; return id;
     }
-    void settle(String id, BigDecimal cost, Map<String, Object> usage, Map<String, Object> result) throws IOException {
+    String reserveNano(Map<String, Object> metadata) throws IOException { return reserve("nano", allowance, metadata); }
+    @Override public int dispatchCount() { return calls; }
+    @Override public void settle(String id, BigDecimal cost, Map<String, Object> usage, Map<String, Object> result) throws IOException {
         if (pending == null || id == null || !strSafe(pending, "id").equals(id) || !ids.contains(id)) throw new Failure(Failure.Code.NO_RESERVATION);
         if (cost == null || cost.signum() < 0 || cost.compareTo(allowance) > 0 || usage == null || result == null) throw new Failure(Failure.Code.INVALID_USAGE);
         var event = object("event", "settle", "id", id, "estimatedUsd", cost, "usage", usage, "result", result);
-        append(event); newEstimated = newEstimated.add(cost); pending = null;
+        append(event); JsonObject parsed = parse(Json.encode(event)); newEstimated = newEstimated.add(cost); settled.add(parsed); pending = null;
     }
-    Map<String, Object> report() { return object("status", "carry-forward", "cumulativeCapUsd", ceiling, "priorSettledUsd", prior.settledUsd(), "priorHeldUsd", prior.heldUsd(), "newSettledUsd", newEstimated, "remainingUsd", ceiling.subtract(prior.settledUsd()).subtract(prior.heldUsd()).subtract(newEstimated), "priorDispatches", prior.dispatches(), "newDispatches", calls, "maxNewCalls", maxNewCalls, "nanoOnly", true, "halted", pending != null); }
+    @Override public Map<String, Object> passReport(int afterSequence) {
+        long input = 0, output = 0; BigDecimal cost = BigDecimal.ZERO; int completed = 0;
+        for (int i = afterSequence; i < settled.size(); i++) {
+            JsonObject event = settled.get(i); JsonObject usage = obj(event, "usage");
+            input += countSafe(usage, "inputTokens"); output += countSafe(usage, "outputTokens");
+            cost = cost.add(numberSafe(event, "estimatedUsd")); completed++;
+        }
+        return object("dispatchReservations", calls - afterSequence, "settledCalls", completed,
+            "inputTokens", BigDecimal.valueOf(input), "outputTokens", BigDecimal.valueOf(output), "totalTokens", BigDecimal.valueOf(input + output),
+            "jevInputTokens", 0, "jevChargedTokens", 0, "jevChargedCredits", 0,
+            "nanoEstimatedUsd", cost, "jevEstimatedUsd", null);
+    }
+    @Override public Map<String, Object> report() { return object("status", "carry-forward", "cumulativeCapUsd", ceiling, "priorSettledUsd", prior.settledUsd(), "priorHeldUsd", prior.heldUsd(), "newSettledUsd", newEstimated, "remainingUsd", ceiling.subtract(prior.settledUsd()).subtract(prior.heldUsd()).subtract(newEstimated), "priorDispatches", prior.dispatches(), "newDispatches", calls, "maxNewCalls", maxNewCalls, "nanoOnly", true, "halted", pending != null); }
+    @Override public String ledgerPath() { return journalPath.toString(); }
     private void append(Map<String, Object> event) throws IOException { byte[] bytes = (Json.encode(event) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8); file.position(file.size()); file.write(ByteBuffer.wrap(bytes)); file.force(true); }
     private static String scopeFingerprint(Snapshot prior, BigDecimal allowance, int maxCalls) { var linked = prior.journals().stream().map(p -> object("path", p.path(), "configSha256", p.fingerprint(), "settledUsd", p.settledUsd(), "heldUsd", p.heldUsd(), "dispatches", p.dispatches())).toList(); return Fixtures.hash(Json.encode(object("prior", linked, "ceilingUsd", prior.ceilingUsd(), "allowanceUsd", allowance, "maxNewCalls", maxCalls, "nanoOnly", true)).getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
     private static JsonObject safeParse(String line) { try { return parse(line); } catch (RuntimeException e) { throw new Failure(Failure.Code.HALTED); } }

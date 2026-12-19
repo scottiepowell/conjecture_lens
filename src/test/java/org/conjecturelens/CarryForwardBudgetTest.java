@@ -6,6 +6,9 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,9 +33,11 @@ class CarryForwardBudgetTest {
         return p;
     }
     CarryForwardBudget.Snapshot prior() throws Exception {
-        Path one = journal("one.jsonl", "fp-one", new BigDecimal("0.00019800"), false);
-        Path two = journal("two.jsonl", "fp-two", new BigDecimal("0.00062480"), false);
-        return CarryForwardBudget.verifyPrior(List.of(one, two), List.of("fp-one", "fp-two"), CEILING);
+        String oneFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        String twoFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        Path one = journal("one.jsonl", oneFingerprint, new BigDecimal("0.00019800"), false);
+        Path two = journal("two.jsonl", twoFingerprint, new BigDecimal("0.00062480"), false);
+        return CarryForwardBudget.verifyPrior(List.of(one, two), List.of(oneFingerprint, twoFingerprint), CEILING);
     }
 
     @Test void reconcilesImmutablePriorJournalsAndEightNewCalls() throws Exception {
@@ -86,4 +91,46 @@ class CarryForwardBudgetTest {
             "provider", "nano-count", "allowanceUsd", ALLOWANCE, "metadata", Map.of())) + "\n", java.nio.file.StandardOpenOption.APPEND);
         fails(Failure.Code.HALTED, () -> CarryForwardBudget.open(dir, snapshot, ALLOWANCE, 8));
     }
+
+    @Test void realCliCarryPathUsesSharedScopeAndKeepsPriorJournalsUntouched() throws Exception {
+        var snapshot = prior();
+        LiveTest h = new LiveTest(); h.temp = temp; h.setup();
+        h.fields.putAll(Map.ofEntries(Map.entry("liveEnabled", "true"), Map.entry("measurementMode", "true"), Map.entry("nanoMaxInputTokens", "399488"),
+            Map.entry("nanoMaxOutputTokens", "512"), Map.entry("nanoMaxSpendUsd", "0.50"), Map.entry("maxCalls", "8"),
+            Map.entry("maxSpendUsd", "UNSET"), Map.entry("nanoCountUsdPerCall", "UNSET"), Map.entry("jevInputUsdPerMillion", "UNSET"), Map.entry("jevCreditUsd", "UNSET"),
+            Map.entry("jevMaxInputTokensPerRun", "1000"), Map.entry("jevMaxCalls", "1"), Map.entry("jevMaxCredits", "1")));
+        Path config = temp.resolve("live.properties");
+        StringBuilder configText = new StringBuilder();
+        for (var e : h.fields.entrySet()) configText.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        Files.writeString(config, configText, StandardCharsets.UTF_8); Files.setPosixFilePermissions(config, PosixFilePermissions.fromString("rw-------"));
+        Path plan = temp.resolve("scope.properties");
+        Files.writeString(plan, "priorJournal1=" + snapshot.journals().get(0).path() + "\npriorFingerprint1=" + snapshot.journals().get(0).fingerprint()
+            + "\npriorJournal2=" + snapshot.journals().get(1).path() + "\npriorFingerprint2=" + snapshot.journals().get(1).fingerprint()
+            + "\nscopeLedger=" + temp.resolve("cli-scope") + "\ncumulativeCapUsd=0.50\nnanoAllowanceUsd=0.00290\nmaxNewCalls=8\n", StandardCharsets.UTF_8);
+        Files.setPosixFilePermissions(plan, PosixFilePermissions.fromString("rw-------"));
+        Path source = temp.resolve("source.txt"); Files.writeString(source, "A source sentence.\n", StandardCharsets.UTF_8); Files.setPosixFilePermissions(source, PosixFilePermissions.fromString("rw-------"));
+        byte[] oneBefore = Files.readAllBytes(Path.of(snapshot.journals().get(0).path()));
+        byte[] twoBefore = Files.readAllBytes(Path.of(snapshot.journals().get(1).path()));
+        class Fake implements ProviderTransport {
+            int calls;
+            public String post(Endpoint endpoint, String credential, String id, String body, int timeout) {
+                assertEquals(Endpoint.NANO, endpoint); assertFalse(body.contains("answer-key")); assertTrue(body.contains("A source sentence.")); calls++;
+                return "{\"id\":\"resp-cli\",\"model\":\"gpt-5.4-nano-2026-03-17\",\"service_tier\":\"default\",\"status\":\"completed\",\"usage\":{\"input_tokens\":4,\"output_tokens\":3,\"total_tokens\":7,\"input_tokens_details\":{\"cached_tokens\":0},\"output_tokens_details\":{\"reasoning_tokens\":0}},\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Summary.\"}]}]}";
+            }
+        }
+        Fake fake = new Fake();
+        for (int i = 0; i < 8; i++) {
+            ByteArrayOutputStream firstError = new ByteArrayOutputStream();
+            int code = Main.run(new String[]{"live-source-nano-carry", config.toString(), plan.toString(), source.toString(), "prose", "--authorize-live"},
+                new PrintStream(new ByteArrayOutputStream()), new PrintStream(firstError), fake);
+            assertEquals(0, code, firstError.toString());
+        }
+        ByteArrayOutputStream error = new ByteArrayOutputStream();
+        int ninth = Main.run(new String[]{"live-source-nano-carry", config.toString(), plan.toString(), source.toString(), "prose", "--authorize-live"},
+            new PrintStream(new ByteArrayOutputStream()), new PrintStream(error), fake);
+        assertEquals(2, ninth); assertTrue(error.toString().contains("CALL_CAP")); assertEquals(8, fake.calls);
+        assertArrayEquals(oneBefore, Files.readAllBytes(Path.of(snapshot.journals().get(0).path())));
+        assertArrayEquals(twoBefore, Files.readAllBytes(Path.of(snapshot.journals().get(1).path())));
+    }
+
 }
