@@ -1,0 +1,94 @@
+package org.conjecturelens;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import static org.conjecturelens.Fixtures.object;
+import static org.conjecturelens.WireJson.*;
+
+/** Stable source IDs and a deliberately conservative citation audit. */
+final class CitationGrounding {
+    private static final Pattern CITATION = Pattern.compile("\\[(?:ID:\\s*)?([A-Za-z0-9_.-]+)\\]");
+    private static final Pattern PROSE_ID = Pattern.compile("^\\[([A-Za-z0-9_.-]+)(?:;[^]]+)?\\]\\s*(.*)$");
+
+    record Source(List<String> ids, Map<String, String> textById, boolean idsSupplied) {
+        Map<String, Object> mapping() { return object("ids", ids, "textById", textById); }
+    }
+
+    static Source source(String text, String representation) {
+        if (text == null || representation == null) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        if ("json".equals(representation)) return jsonSource(text);
+        if (!"prose".equals(representation)) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        var ids = new ArrayList<String>(); var mapping = new LinkedHashMap<String, String>();
+        for (String line : text.split("\\R", -1)) {
+            if (line.isBlank()) continue;
+            var match = PROSE_ID.matcher(line);
+            if (!match.matches()) continue;
+            String id = match.group(1), body = match.group(2);
+            if (mapping.put(id, body) != null) throw new Failure(Failure.Code.INVALID_FIXTURE);
+            ids.add(id);
+        }
+        return new Source(List.copyOf(ids), Collections.unmodifiableMap(new LinkedHashMap<>(mapping)), !ids.isEmpty());
+    }
+
+    private static Source jsonSource(String text) {
+        JsonObject root = parse(text); JsonArray paragraphs = root.getAsJsonArray("paragraphs");
+        if (paragraphs == null || paragraphs.isEmpty()) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        var ids = new ArrayList<String>(); var mapping = new LinkedHashMap<String, String>();
+        for (var element : paragraphs) {
+            if (!element.isJsonObject()) throw new Failure(Failure.Code.INVALID_FIXTURE);
+            JsonObject paragraph = element.getAsJsonObject(); String id = str(paragraph, "id"); String body = str(paragraph, "text");
+            if (!id.matches("[A-Za-z0-9_.-]{1,80}") || body.isBlank() || mapping.put(id, body) != null)
+                throw new Failure(Failure.Code.INVALID_FIXTURE);
+            ids.add(id);
+        }
+        return new Source(List.copyOf(ids), Collections.unmodifiableMap(new LinkedHashMap<>(mapping)), true);
+    }
+
+    static Map<String, Object> audit(String sourceText, String representation, String response) {
+        Source source = source(sourceText, representation);
+        var cited = new ArrayList<String>(); var unknown = new ArrayList<String>();
+        var matcher = CITATION.matcher(response == null ? "" : response);
+        while (matcher.find()) {
+            String id = matcher.group(1);
+            if (source.textById().containsKey(id)) cited.add(id); else unknown.add(id);
+        }
+        var uncited = new ArrayList<String>();
+        if (source.idsSupplied()) {
+            for (String claim : claims(response == null ? "" : response))
+                if (!CITATION.matcher(claim).find()) uncited.add(claim);
+        }
+        var valid = new LinkedHashSet<>(cited);
+        return object("idsSupplied", source.idsSupplied(), "requestIds", source.ids(),
+            "citedIds", List.copyOf(valid), "unknownIds", List.copyOf(new LinkedHashSet<>(unknown)),
+            "uncitedClaims", List.copyOf(uncited), "citationValidity", unknown.isEmpty(),
+            "claimsRequireCitations", source.idsSupplied(),
+            "claimSupport", "unverified; ID validity does not establish semantic support",
+            "valid", unknown.isEmpty() && uncited.isEmpty());
+    }
+
+    private static List<String> claims(String response) {
+        var result = new ArrayList<String>();
+        for (String part : response.split("(?<=[.!?])\\s+|\\R+")) {
+            String claim = part.trim();
+            if (claim.isEmpty() || claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+)\\s*:?")) continue;
+            result.add(claim);
+        }
+        return result;
+    }
+
+    static Map<String, Object> canonicalViews(String labeledJson) {
+        Source source = source(labeledJson, "json");
+        String prose = source.ids().stream().map(id -> "[" + id + "] " + source.textById().get(id))
+            .reduce((a, b) -> a + "\n" + b).orElse("") + "\n";
+        var paragraphs = source.ids().stream().map(id -> object("id", id, "text", source.textById().get(id))).toList();
+        return object("prose", prose, "json", Json.encode(object("paragraphs", paragraphs)) + "\n", "source", source.mapping());
+    }
+}

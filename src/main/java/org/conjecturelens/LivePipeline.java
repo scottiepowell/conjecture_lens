@@ -19,6 +19,7 @@ final class LivePipeline {
     private final ProviderTransport transport;
     private final UsageLedger ledger;
     private int passStart;
+    private Map<String, Object> lastCitationAudit = Map.of();
     LivePipeline(LiveConfig config, LiveKeys keys, ProviderTransport transport, UsageLedger ledger) {
         this.config = config; this.keys = keys; this.transport = transport; this.ledger = ledger;
     }
@@ -155,9 +156,11 @@ final class LivePipeline {
         }
         String outcome = refused ? "refused" : status.equals("incomplete") ? "incomplete" : "completed";
         if (outcome.equals("completed") && text.isEmpty()) bad();
+        lastCitationAudit = CitationGrounding.audit(source, representation, text.toString());
         ledger.settle(nanoId, config.nanoCost(ni, no), usage(ni, no, cached, 0, 0),
             object("id", nanoResponseId, "model", config.get("nanoModel"), "status", outcome,
-                "text", text.toString(), "reasoningTokens", reasoning, "elapsedMillis", elapsed(started)));
+                "text", text.toString(), "reasoningTokens", reasoning, "elapsedMillis", elapsed(started),
+                "citationAudit", lastCitationAudit));
         return status(outcome, sourceId, representation, condition);
     }
     private JsonObject post(Endpoint endpoint, String id, String body) {
@@ -168,7 +171,8 @@ final class LivePipeline {
     private Map<String, Object> status(String outcome, String fixture, String representation, String condition) {
         return object("schemaVersion", 1, "status", "live-result", "outcome", outcome,
             "condition", condition, "fixtureId", fixture, "representation", representation,
-            "ledger", ledger.ledgerPath(), "usage", ledger.report(), "passUsage", ledger.passReport(passStart));
+            "ledger", ledger.ledgerPath(), "usage", ledger.report(), "passUsage", ledger.passReport(passStart),
+            "citationAudit", lastCitationAudit);
     }
     private static BigDecimal probability(JsonObject o, String name) {
         BigDecimal p = number(o, name);
