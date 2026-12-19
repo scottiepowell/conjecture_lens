@@ -35,6 +35,8 @@ final class CitationGroundingTest {
         var invented = CitationGrounding.audit(source, "json", "Observed fact [1].");
         assertEquals(false, invented.get("valid"));
         assertEquals(ListOf.ids("1"), invented.get("unknownIds"));
+        var prefixed = CitationGrounding.audit(source, "json", "Observed fact [ID: 1].");
+        assertEquals(ListOf.ids("1"), prefixed.get("unknownIds"));
         var uncited = CitationGrounding.audit(source, "json", "Observed fact [p1]. Qualification omitted.");
         assertEquals(false, uncited.get("valid"));
         assertEquals(1, ((java.util.List<?>) uncited.get("uncitedClaims")).size());
