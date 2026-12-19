@@ -1,10 +1,11 @@
 # Task 0004 result: Mock adapters and budget estimation
 
 Date: 2026-12-18
-Status: in progress
+Status: completed
 Inbox: `inbox/0004-mock-adapters-budget-estimation.md`
 Authorization: user explicitly requested fake-key mock Nano/Jev staging and budget estimates.
 Prompt commit: `2070018` (committed before implementation).
+Implementation/validation commit: `c36db1ea8d4016bc869e6e95db7b13851cdfae9d`.
 Branch: `codex/task-0004-mocks-and-budget`
 
 ## Scope clarification
@@ -103,9 +104,17 @@ read externally to clarify future boundaries. The pre-existing remote remains
 unchanged and uncontacted; the original no-remotes condition remains a known
 checkout exception. Artifacts/logs/tools stay ignored and are not committed.
 
+## Repository checks
+
+All inboxes match their committed versions; mailbox pairing is exact. The five
+fixtures, reviewer key, plan schema, and original smoke script are unchanged.
+Staged scope/content, whitespace, credential-pattern checks, and ignored artifact
+paths passed. Only explicitly requested public dummy markers were committed, never
+real credentials. Working tree was clean after implementation commit `c36db1e`.
+The result-only completion commit and final clean status are reported in chat.
+
 ## Next step
 
-Finish staged content/mailbox review and local commits, then mark complete. The user
-can run the documented mock setup or change explicit scenario assumptions and rates
+Task 0004 is complete. The user can run the documented mock setup or change explicit scenario assumptions and rates
 for offline estimates. Any real adapter or live pilot needs a separately authorized
 task; mock results never count toward live-pilot completion.
