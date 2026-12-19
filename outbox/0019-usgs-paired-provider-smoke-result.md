@@ -34,3 +34,17 @@ quality result exists. No count, account, retry, purchase, or reset call was
 made. `liveEnabled=false` was not changed. Task 0019 must remain blocked until
 the merged runtime can verify and carry forward the nested Task 0013 chain
 without double-counting or silently omitting it.
+
+## Recheck after PR #10
+
+PR #10 is merged on `origin/main` at `ad4ef70b4a7fba3e600a05ccd475b60102447321`.
+The read-only nested accounting check still reconciles to the accepted totals,
+and the default fake-provider/package checks pass. No Task 0019 reservation or
+dispatch exists.
+
+The remaining blocker is scope shape: the packaged `paired-live-carry` runner
+requires exactly two cases from its manifest, but this approval authorizes one
+USGS fixture only. Supplying NOAA or duplicating USGS would violate the approved
+source scope; changing the runner would be a new fix disallowed in this turn.
+Therefore no live, count, account, retry, purchase, or reset call was made, and
+no provider result exists.
