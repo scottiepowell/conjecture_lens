@@ -33,6 +33,7 @@ class LiveTest {
             "maxSpendUsd", "1", "maxCalls", "30", "jevInputUsdPerMillion", "3", "jevCreditUsd", "0.02",
             "nanoInputUsdPerMillion", "1", "nanoOutputUsdPerMillion", "2", "nanoCountUsdPerCall", "0"));
         fields.putAll(Map.of("nanoMaxSpendUsd", "1", "jevMaxCalls", "10", "jevMaxInputTokens", "1000000", "jevMaxCredits", "10"));
+        fields.put("jevMaxInputTokensPerRun", "32000"); // Synthetic transport tests use the documented bound.
         fields.put("ledgerDirectory", directory().toString());
         for (var entry : Map.of("nanoKeyFile", NANO_KEY, "jevKeyFile", JEV_KEY).entrySet()) {
             Path key = temp.resolve(entry.getKey()); Files.writeString(key, entry.getValue());
@@ -85,6 +86,33 @@ class LiveTest {
             return new LivePipeline(c, LiveKeys.read(c), transport, ledger)
                 .run(LivePipeline.fixture("library", "prose"), "prose", TODAY);
         }
+    }
+    @Test void strictThousandTokenCapBlocksBeforeDispatchAndReservation() throws Exception {
+        fields.put("jevMaxInputTokensPerRun", "1000");
+        assertTrue(config().blockers(TODAY).contains("jevInputCapUnverifiable"));
+        Scripted transport = new Scripted();
+        fails(Failure.Code.LIVE_DISABLED, () -> run(transport));
+        assertTrue(transport.endpoints.isEmpty());
+        try (var ledger = LiveLedger.open(directory(), config())) {
+            fails(Failure.Code.LIVE_DISABLED, () -> ledger.reserve("jev", config().jevAllowance(), Map.of()));
+            JsonObject report = parse(Json.encode(ledger.report()));
+            assertEquals(0, count(report, "dispatchReservations"));
+            assertEquals(1000, count(obj(obj(report, "providerLimits"), "jev"), "maxInputTokensPerRun"));
+        }
+    }
+    @Test void historicalConfigKeepsFingerprintAndContextBound() {
+        fields.remove("jevMaxInputTokensPerRun");
+        LiveConfig legacy = config();
+        assertEquals(32000, legacy.integer("jevMaxInputTokensPerRun"));
+        var identity = new java.util.TreeMap<>(fields);
+        for (String gate : List.of("liveEnabled", "fixturesApproved", "ratesConfirmed")) identity.remove(gate);
+        assertEquals(Fixtures.hash(Json.encode(identity).getBytes(java.nio.charset.StandardCharsets.UTF_8)), legacy.fingerprint());
+        assertFalse(legacy.blockers(TODAY).contains("jevInputCapUnverifiable"));
+    }
+    @ParameterizedTest @ValueSource(strings = {"0", "-1", "UNSET", "1.5", "2147483648"})
+    void invalidPerRunCapsFailClosed(String value) {
+        fields.put("jevMaxInputTokensPerRun", value);
+        fails(Failure.Code.INVALID_CONFIG, this::config);
     }
     @Test void routesAndCountsExactPayloadWithDurableUsage() throws Exception {
         Scripted s = new Scripted(); var result = run(s);

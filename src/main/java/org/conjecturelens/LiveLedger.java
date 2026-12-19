@@ -125,6 +125,7 @@ final class LiveLedger implements AutoCloseable {
     }
     private void ensureProviderRoom(String provider, BigDecimal allowance) {
         if (provider.equals("jev")) {
+            if (config.integer("jevMaxInputTokensPerRun") < 32000) throw new Failure(Failure.Code.LIVE_DISABLED);
             if (jevCalls >= config.integer("jevMaxCalls")) throw new Failure(Failure.Code.CALL_CAP);
             // The API chooses the wallet. Reserve both possible outcomes before dispatch.
             if (jevInputTokens + 32000 > config.integer("jevMaxInputTokens")
@@ -204,6 +205,7 @@ final class LiveLedger implements AutoCloseable {
                 "estimatedUsd", nanoEstimated, "unknownHeldUsd", nanoHeld,
                 "remainingUsd", config.decimal("nanoMaxSpendUsd").subtract(nanoEstimated).subtract(nanoHeld)),
             "jev", object("maxCalls", config.integer("jevMaxCalls"), "dispatchReservations", jevCalls,
+                "maxInputTokensPerRun", config.integer("jevMaxInputTokensPerRun"),
                 "maxInputTokens", config.integer("jevMaxInputTokens"), "inputTokens", BigDecimal.valueOf(jevInputTokens),
                 "unknownHeldInputTokens", jevPending ? 32000 : 0,
                 "remainingInputTokens", BigDecimal.valueOf(config.integer("jevMaxInputTokens") - jevInputTokens - (jevPending ? 32000 : 0)),

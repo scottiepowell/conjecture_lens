@@ -282,3 +282,13 @@ No purchase or live inference is authorized by this setup/merge task. Provider
 caps are enforced separately and survive journal replay; empty existing journals
 now halt rather than resetting state. PR #2 will target main because PR #1 already
 merged the original publication branch. Historical inboxes remain immutable.
+
+### Task 0009 per-run Jev limit, 2026-12-19
+
+The user requests separate Jev token/credit tracking and an initial 1,000-input-
+token cap per run. Preserve Nano's USD 0.50 ceiling and the existing cumulative
+Jev allowances. Add the explicit per-run setting and report it. Jev's documented
+API has no exact preflight count or per-request input cap; the live test is blocked
+before dispatch while that hard limit cannot be guaranteed. Do not automatically
+increase the limit or treat an estimated count as enforcement. See live-routing.md
+for the provider contract evidence and compatibility behavior.

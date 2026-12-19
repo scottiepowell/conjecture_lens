@@ -190,3 +190,35 @@ Existing pre-Task-0008 configs need the four new provider-cap fields. No journal
 migrated or deleted automatically; changed config identity fails closed. Old report
 version 1 remains readable; the additional `providerLimits` object is optional in
 the schema for historical reports but is emitted by the updated CLI.
+
+## Task 0009: initial 1,000-token per-run cap
+
+`jevMaxInputTokensPerRun=1000` is now explicit in the example and private local
+configuration. `jevMaxInputTokens` remains a separate cumulative ceiling;
+`jevMaxCredits` and `jevMaxCalls` remain independent. Reports show the per-run
+ceiling alongside cumulative input tokens, charged wallet tokens, and credits.
+These counters describe this client's usage, not your account's available balance.
+Buying tokens or credits does not automatically raise the configured limits.
+
+The [decision request contract](https://jev-ai.org/docs/decisions/) documents no
+input-token cap or count endpoint. [Billing](https://jev-ai.org/docs/billing/)
+includes model scaffolding as well as the state/questions. The only documented
+pre-dispatch bound available to this client is the
+[32,000-token context](https://jev-ai.org/docs/models/). Consequently a smaller
+hard cap produces `jevInputCapUnverifiable` in `live-check` and prevents dispatch,
+credential reads in the CLI, and reservations. This is a blocking guard, not a
+claim that a 1,000-token live run has succeeded. It also applies to credit-funded
+calls, which still consume model input tokens. No approximate tokenizer or
+post-response check is treated as a spending guarantee.
+
+Usage inspection stays available when accounting configuration is complete.
+Historical configurations omitting the new optional field retain their 32,000
+bound and original ledger fingerprint; historical reports remain schema-valid.
+Adding/changing a cap changes the configuration identity: preserve and reconcile
+an existing journal rather than deleting it. The local setup has no live journal.
+
+Next step: obtain a documented provider-side limit or exact preflight count that
+includes scaffolding, then implement and validate it before a live test. Any
+increase to the user's 1,000 limit requires a new explicit instruction. Existing
+unset account rates and activation/fixture gates remain visible; no prices are
+silently assumed and no purchase or automatic scaling occurs.

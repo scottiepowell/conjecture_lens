@@ -22,7 +22,9 @@ final class LiveConfig {
     final Map<String, String> fields;
     LiveConfig(Map<String, String> fields) {
         this.fields = Map.copyOf(fields);
-        if (!fields.keySet().equals(KEYS)) invalid();
+        var required = new java.util.HashSet<>(fields.keySet());
+        required.remove("jevMaxInputTokensPerRun");
+        if (!required.equals(KEYS)) invalid();
         for (String key : List.of("liveEnabled", "fixturesApproved", "ratesConfirmed"))
             if (!Set.of("true", "false").contains(fields.get(key))) invalid();
         if (!NANO.equals(get("nanoModel")) || !Set.of("jev-1.13", "jev-1.14").contains(get("jevModel"))) invalid();
@@ -39,12 +41,16 @@ final class LiveConfig {
         for (String key : List.of("maxCalls", "jevMaxCalls", "jevMaxInputTokens", "nanoMaxInputTokens", "nanoMaxOutputTokens", "timeoutSeconds"))
             if (!get(key).equals("UNSET") && integer(key) <= 0) invalid();
         if (!get("jevMaxCredits").equals("UNSET") && integer("jevMaxCredits") < 0) invalid();
+        if (integer("jevMaxInputTokensPerRun") <= 0) invalid();
         try { LocalDate.parse(get("rateDate")); } catch (RuntimeException e) { invalid(); }
     }
     static LiveConfig read(Path path) throws IOException {
         try (var reader = Files.newBufferedReader(path)) { return new LiveConfig(Fields.read(reader, Failure.Code.INVALID_CONFIG)); }
     }
-    String get(String name) { return fields.get(name); }
+    String get(String name) {
+        // Preserve historical configurations and ledger fingerprints.
+        return name.equals("jevMaxInputTokensPerRun") ? fields.getOrDefault(name, "32000") : fields.get(name);
+    }
     int integer(String name) {
         try { return Integer.parseInt(get(name)); } catch (RuntimeException e) { throw new Failure(Failure.Code.INVALID_CONFIG); }
     }
@@ -60,6 +66,7 @@ final class LiveConfig {
         for (String key : List.of("liveEnabled", "fixturesApproved", "ratesConfirmed"))
             if (!get(key).equals("true")) blockers.add(key);
         KEYS.stream().sorted().filter(k -> !k.equals("maxSpendUsd") && get(k).equals("UNSET")).forEach(blockers::add);
+        if (integer("jevMaxInputTokensPerRun") < 32000) blockers.add("jevInputCapUnverifiable");
         if (!today.isBefore(RETIREMENT)) blockers.add("nanoModelRetired");
         return blockers;
     }

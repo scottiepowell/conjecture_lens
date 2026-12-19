@@ -202,6 +202,10 @@
                 "remainingCredits": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "maxInputTokensPerRun": {
+                  "type": "integer",
+                  "minimum": 1
                 }
               }
             }

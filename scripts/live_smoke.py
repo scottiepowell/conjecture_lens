@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='live-smoke-', dir=ROOT / '.tools') as t
     preflight = json.loads(check.stdout); validate(preflight)
     assert preflight['ready'] is False and preflight['credentialsChecked'] is False
     assert {'liveEnabled', 'fixturesApproved', 'ratesConfirmed', 'jevMaxCalls', 'jevMaxInputTokens', 'jevMaxCredits',
-            'jevInputUsdPerMillion', 'jevCreditUsd', 'nanoCountUsdPerCall'} <= set(preflight['blockers'])
+            'jevInputUsdPerMillion', 'jevCreditUsd', 'nanoCountUsdPerCall', 'jevInputCapUnverifiable'} <= set(preflight['blockers'])
     for args, expected in [(('live', str(config), 'library', 'prose', '--authorize-live'), 'LIVE_DISABLED'),
                            (('live', str(config), 'library', 'prose'), 'USAGE'),
                            (('live-usage', str(config)), 'LIVE_DISABLED')]:
@@ -59,6 +59,13 @@ with tempfile.TemporaryDirectory(prefix='live-smoke-', dir=ROOT / '.tools') as t
     usage = json.loads(p.stdout); validate(usage)
     assert usage['providerLimits']['nano']['maxSpendUsd'] == 0.5
     assert usage['providerLimits']['jev']['maxCredits'] == 1
+    assert usage['providerLimits']['jev']['maxInputTokensPerRun'] == 1000
+    # Even with all activation gates and rates set, the strict cap prevents key reads/network.
+    enabled = source.replace('liveEnabled=false', 'liveEnabled=true').replace('fixturesApproved=false', 'fixturesApproved=true').replace('ratesConfirmed=false', 'ratesConfirmed=true')
+    config.write_text(enabled)
+    p = run('live', str(config), 'library', 'prose', '--authorize-live')
+    assert p.returncode == 2 and json.loads(p.stderr)['code'] == 'LIVE_DISABLED'
+    config.write_text(source)
     assert usage['dispatchReservations'] == 0 and usage['estimatedUsd'] == 0 and usage['billedUsd'] is None
     ledger = work / 'runs/live/usage.jsonl'
     assert ledger.stat().st_mode & 0o777 == 0o600
