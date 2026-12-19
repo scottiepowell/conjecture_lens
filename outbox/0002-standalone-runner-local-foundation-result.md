@@ -1,11 +1,12 @@
 # Task 0002 result: Standalone runner local foundation
 
 Date: 2026-12-18
-Status: in progress
+Status: completed
 Inbox: `inbox/0002-standalone-runner-local-foundation.md`
 Authorization: user explicitly confirmed execution of Task 0002 in this session.
 Scope: local implementation and offline validation only.
 Inbox/proposal commit: `7dd5628ad5dd3c2eaf6ddd388d44a1e0b5835fef`
+Implementation/validation commit: `14f3b192d8cd0f75ee4ea1f2c7999832e6e353b4`
 
 ## Deliverables
 
@@ -52,9 +53,12 @@ Inbox/proposal commit: `7dd5628ad5dd3c2eaf6ddd388d44a1e0b5835fef`
   a checksum-verified complete Temurin JDK 21.0.13.1+2 under `.tools/` fixed it.
   Maven 3.9.9 was also downloaded and checksum-verified locally. One initial Oracle
   download URL returned 404; no Oracle distribution was installed.
-- Original inboxes, exact result pairing, staged path scope/content, whitespace,
-  ignored artifact paths, and final Git status are checked before completion.
-  No raw command transcripts, downloads, run artifacts, or credentials are staged.
+- Both original inboxes match proposal commit `7dd5628`; exact mailbox pairing,
+  five-fixture count, staged path scope/content, whitespace, ignored artifact paths,
+  and credential-pattern checks passed. Working tree was clean after implementation
+  commit `14f3b19`. Final result commit and clean-status verification are reported
+  in the response. No raw transcripts, downloads, run artifacts, or credentials
+  were committed.
 
 ## Limitations
 
@@ -79,8 +83,8 @@ not publication authorization. All changes remain local on `codex/task-0002-runn
 
 ## Next step
 
-Finish local staged review/commits and mark this result completed. Proposed next
-scope, requiring a separately approved inbox task: implement the provider adapter
+Task 0002 is complete within its authorized offline scope. Proposed next scope,
+requiring a separately approved inbox task: implement the provider adapter
 and explicitly gated live pilot after human approval of fixtures/key, exact pinned
 Nano model/settings, verified pricing, positive user-set limits, server-side key
 supply, and explicit run permission. Separate provider-adapter offline validation
