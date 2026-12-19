@@ -191,3 +191,16 @@ budget configuration. A live pilot additionally requires key supply and explicit
 run authorization. AgentMail remains independent opt-in. Before eventual public
 publication, audit all history and artifacts for secrets, rights, and private data,
 and agree a license and remote workflow. No publication is authorized by this plan.
+
+### Review clarification, 2026-12-18
+
+Task 0001 remains planning complete. The proposed Task 0002 is a local runner
+foundation and offline validation task, pending explicit user confirmation; it
+does not complete milestone 1's live-pilot acceptance gate. Model selection,
+approved fixtures, verified rates, user-set caps, key supply, and live-run permission
+remain gates for a separately authorized pilot. No Nano responses may be mocked.
+
+The current checkout has an existing `origin` remote, so the original empty-remote
+validation cannot be repeated successfully. Record that exception without removing
+or contacting the remote. All work in this review stays local; publishing still
+requires separate authorization.

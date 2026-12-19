@@ -3,9 +3,10 @@
 A planned evidence-audit tool for comparing how model outputs preserve observations,
 qualifications, and source support across prose and labeled JSON representations.
 
-Status: local planning only. No application, provider integration, infrastructure,
-remote repository, or publication has been created. A future public repository is
-intended, subject to a separate publication and content review.
+Status: planning complete; the proposed local implementation task awaits approval.
+No application, provider integration, or infrastructure has been built here.
+The current checkout has an existing Git remote; publication history is unverified.
+No remote activity or publication is authorized by the planning task.
 
 Start with [the infrastructure and experiment plan](docs/infrastructure-plan.md).
 The committed task record lives in `inbox/`; its matching outcome lives in `outbox/`.
