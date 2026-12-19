@@ -115,4 +115,54 @@ final class AccountingChain {
         return str(link, "path").equals(expected.toAbsolutePath().normalize().toString())
             && str(link, "configSha256").equals(fingerprint);
     }
+
+    static CarryForwardBudget.Snapshot verifyTree(Path root, String fingerprint, BigDecimal ceiling) throws IOException {
+        var records = new java.util.ArrayList<CarryForwardBudget.Prior>();
+        var seen = new HashSet<Path>(); var visiting = new HashSet<Path>(); var ids = new HashSet<String>(); var known = new java.util.HashMap<Path,String>(); var totals = new java.util.HashMap<Path,BigDecimal>();
+        visit(root, fingerprint, ceiling, records, seen, visiting, ids, known, totals);
+        BigDecimal total = totals.get(root.toAbsolutePath().normalize());
+        return new CarryForwardBudget.Snapshot(List.copyOf(records), total, BigDecimal.ZERO, records.stream().mapToInt(CarryForwardBudget.Prior::dispatches).sum(), ceiling);
+    }
+    private static BigDecimal visit(Path raw, String fingerprint, BigDecimal ceiling, List<CarryForwardBudget.Prior> records,
+            Set<Path> seen, Set<Path> visiting, Set<String> ids, Map<Path,String> known, Map<Path,BigDecimal> totals) throws IOException {
+        Path path = raw.toAbsolutePath().normalize();
+        if (visiting.contains(path)) throw new Failure(Failure.Code.HALTED);
+        if (seen.contains(path)) { if (!fingerprint.equals(known.get(path))) throw new Failure(Failure.Code.HALTED); return BigDecimal.ZERO; }
+        seen.add(path); visiting.add(path);
+        known.put(path, fingerprint);
+        LiveKeys.noSymlinks(path);
+        if (!Files.isRegularFile(path) || !Files.getPosixFilePermissions(path).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"))) throw new Failure(Failure.Code.IO_ERROR);
+        List<String> lines = Files.readAllLines(path); if (lines.isEmpty()) throw new Failure(Failure.Code.HALTED);
+        JsonObject header = parse(lines.getFirst()); if (!"header".equals(str(header, "event")) || count(header, "schemaVersion") != 1) throw new Failure(Failure.Code.HALTED);
+        BigDecimal childTotal = BigDecimal.ZERO, newChildTotal = BigDecimal.ZERO; int childDispatches = 0;
+        JsonArray links = header.getAsJsonArray("priorJournals");
+        if (links != null) {
+            if (!fingerprint.equals(str(header, "scopeFingerprint")) || number(header, "cumulativeCapUsd").compareTo(ceiling) != 0 || number(header, "priorHeldUsd").signum() != 0) throw new Failure(Failure.Code.HALTED);
+            if (links.isEmpty()) throw new Failure(Failure.Code.HALTED);
+            var linked = new HashSet<Path>();
+            for (var element : links) {
+                JsonObject link = element.getAsJsonObject(); Path child = Path.of(str(link, "path")).toAbsolutePath().normalize();
+                newChildTotal = newChildTotal.add(visit(child, str(link, "configSha256"), ceiling, records, seen, visiting, ids, known, totals));
+                if (linked.add(child)) { BigDecimal saved = number(link, "settledUsd"); childTotal = childTotal.add(saved); boolean found = false; for (var record : records) if (Path.of(record.path()).equals(child)) { if (record.settledUsd().compareTo(saved) != 0) throw new Failure(Failure.Code.HALTED); found = true; break; } if (!found) throw new Failure(Failure.Code.HALTED); }
+            }
+            if (number(header, "priorSettledUsd").compareTo(childTotal) != 0) throw new Failure(Failure.Code.HALTED);
+            if (header.has("priorDispatches") && count(header, "priorDispatches") < 0) throw new Failure(Failure.Code.HALTED);
+        } else {
+            var prior = CarryForwardBudget.verifyPrior(List.of(path), List.of(fingerprint), ceiling).journals().getFirst();
+            records.add(prior); totals.put(path, prior.settledUsd()); visiting.remove(path); return prior.settledUsd();
+        }
+        String pending = null; int sequence = 0; BigDecimal own = BigDecimal.ZERO; int ownDispatches = 0;
+        for (int i = 1; i < lines.size(); i++) {
+            JsonObject event = parse(lines.get(i)); String kind = str(event, "event");
+            if ("reserve".equals(kind)) {
+                String id = str(event, "id"); if (pending != null || count(event, "sequence") != ++sequence || !"nano".equals(str(event, "provider")) || !ids.add(id)) throw new Failure(Failure.Code.HALTED); pending = id; ownDispatches++;
+            } else if ("settle".equals(kind)) {
+                if (pending == null || !pending.equals(str(event, "id")) || number(event, "estimatedUsd").signum() < 0 || !event.has("usage") || !event.has("result")) throw new Failure(Failure.Code.HALTED);
+                own = own.add(number(event, "estimatedUsd")); pending = null;
+            } else throw new Failure(Failure.Code.HALTED);
+        }
+        if (pending != null) throw new Failure(Failure.Code.HALTED);
+        BigDecimal total = childTotal.add(own); if (total.compareTo(ceiling) > 0) throw new Failure(Failure.Code.HALTED);
+        records.add(new CarryForwardBudget.Prior(path.toString(), fingerprint, own, BigDecimal.ZERO, ownDispatches)); totals.put(path, total); visiting.remove(path); return newChildTotal.add(own);
+    }
 }
