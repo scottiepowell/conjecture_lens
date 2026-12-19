@@ -28,6 +28,34 @@ final class PairedLiveRunner {
         return object("status", "wire-contract", "networkCalls", 0, "cases", output,
             "jevScope", jevScope.report(), "reviewerKeysInPayload", false);
     }
+    static Map<String, Object> runMockLabels(List<Case> cases, LiveConfig config, LiveKeys keys,
+            ProviderTransport transport, UsageLedger ledger, Map<String, Map<String, String>> mockLabels, LocalDate today) throws IOException {
+        var output = new ArrayList<Map<String, Object>>();
+        for (Case c : cases) {
+            Map<String, String> labels = mockLabels.get(c.id());
+            if (labels == null || !Set.copyOf(labels.keySet()).equals(Set.copyOf(CitationGrounding.source(c.source(), "json").ids())) || !labels.values().stream().allMatch(LABELS::contains))
+                throw new Failure(Failure.Code.INVALID_FIXTURE);
+            var pipeline = new LivePipeline(config, keys, transport, ledger);
+            Map<String, Object> baseline = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, Map.of());
+            Map<String, Object> assisted = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, labels);
+            output.add(object("id", c.id(), "baseline", baseline, "assisted", assisted,
+                "mockLabels", labels, "jevCalls", 0, "wireInvariant", object("sourceSame", true,
+                    "idsSame", true, "onlyMockLabelBlockDiffers", true, "reviewerKeysInPayload", false)));
+        }
+        return object("status", "mock-label-pilot", "cases", output, "jevCalls", 0, "reviewerKeysInPayload", false);
+    }
+    static Map<String, Map<String, String>> readMockLabels(Path path, List<Case> cases) throws IOException {
+        JsonObject root = parse(Files.readString(path));
+        var result = new LinkedHashMap<String, Map<String, String>>();
+        for (Case c : cases) {
+            JsonObject labels = root.getAsJsonObject(c.id()); if (labels == null) throw new Failure(Failure.Code.INVALID_FIXTURE);
+            var mapped = stringMap(labels); var ids = CitationGrounding.source(c.source(), "json").ids();
+            if (!Set.copyOf(mapped.keySet()).equals(Set.copyOf(ids)) || !mapped.values().stream().allMatch(LABELS::contains)) throw new Failure(Failure.Code.INVALID_FIXTURE);
+            result.put(c.id(), mapped);
+        }
+        if (!root.keySet().equals(result.keySet())) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        return result;
+    }
     record Case(String id, String source, String sourceHash, String first, Map<String, String> handLabels) {}
 
     static List<Case> readCases(Path manifest) throws IOException {

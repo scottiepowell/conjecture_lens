@@ -94,6 +94,22 @@ final class PairedLiveRunnerTest {
         }
     }
 
+    @Test void mockLabelsRunUsesNanoOnlyAndRejectsUnknownIds() throws Exception {
+        Path temp = Files.createTempDirectory("task0021-mock-");
+        LiveConfig config = config(temp); LiveKeys keys = LiveKeys.readNanoOnly(config);
+        var fake = new Fake(); var cases = PairedLiveRunner.readCases(Path.of("fixtures/task0017/manifest.json"));
+        var labels = PairedLiveRunner.readMockLabels(Path.of("fixtures/task0021/mock-labels.json"), cases);
+        try (var ledger = LiveLedger.open(temp.resolve("ledger"), config)) {
+            var result = PairedLiveRunner.runMockLabels(cases, config, keys, fake, ledger, labels, LocalDate.of(2026, 12, 19));
+            assertEquals("mock-label-pilot", result.get("status"));
+            assertEquals(4, fake.endpoints.size());
+            assertTrue(fake.endpoints.stream().allMatch(e -> e == Endpoint.NANO));
+            for (var body : fake.bodies) assertFalse(body.toString().contains("stagingLabels"));
+        }
+        Path bad = temp.resolve("bad-labels.json"); Files.writeString(bad, "{\"01-noaa-enso\":{\"p1\":\"phenomenon\"},\"02-usgs-magnitude\":{\"p1\":\"measurement\",\"p2\":\"measurement\",\"p3\":\"qualification\"}}");
+        assertThrows(Failure.class, () -> PairedLiveRunner.readMockLabels(bad, cases));
+    }
+
     private static LiveConfig config(Path temp) throws IOException {
         var fields = new HashMap<>(LiveConfig.read(Path.of("config/live.properties.example")).fields);
         fields.putAll(Map.of("liveEnabled", "true", "fixturesApproved", "true", "ratesConfirmed", "true",

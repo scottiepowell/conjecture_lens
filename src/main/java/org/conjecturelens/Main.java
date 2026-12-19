@@ -27,6 +27,7 @@ public final class Main {
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
                 out.println("paired-live-carry CONFIG SCOPE.properties MANIFEST.json --authorize-live (linked cumulative scope)");
+                out.println("paired-mock-labels CONFIG SCOPE.properties MANIFEST.json LABELS.json --authorize-live (Nano only; local Jev-shaped labels)");
                 return 0;
             }
             if (args.length == 4 && args[0].equals("paired-live") && args[3].equals("--authorize-live")) {
@@ -69,6 +70,22 @@ public final class Main {
                 if (!Files.isRegularFile(manifest, java.nio.file.LinkOption.NOFOLLOW_LINKS)
                     || !Files.isDirectory(fake, java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw new Failure(Failure.Code.IO_ERROR);
                 out.println(Json.encode(PairedRunner.run(manifest, fake)));
+                return 0;
+            }
+            if (args.length == 6 && args[0].equals("paired-mock-labels") && args[5].equals("--authorize-live")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC); config.requireReady(today);
+                CarryForwardBudget.Plan plan = CarryForwardBudget.readPlan(Path.of(args[2]));
+                CarryForwardBudget.Snapshot prior = plan.nestedJournal() == null
+                    ? CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd())
+                    : AccountingChain.verifyNested(plan.priorJournals().get(0), plan.fingerprints().get(0), plan.priorJournals().get(1), plan.fingerprints().get(1), plan.nestedJournal(), plan.nestedFingerprint(), plan.ceilingUsd());
+                var cases = PairedLiveRunner.readCases(Path.of(args[3]));
+                var labels = PairedLiveRunner.readMockLabels(Path.of(args[4]), cases);
+                LiveKeys keys = LiveKeys.readNanoOnly(config);
+                try (var ledger = CarryForwardBudget.open(plan.scopeLedger(), prior, plan.allowanceUsd(), plan.maxNewCalls());
+                     var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
+                    out.println(Json.encode(PairedLiveRunner.runMockLabels(cases, config, keys, transport, ledger, labels, today)));
+                }
                 return 0;
             }
             if (args.length == 4 && args[0].equals("citation-audit")) {
