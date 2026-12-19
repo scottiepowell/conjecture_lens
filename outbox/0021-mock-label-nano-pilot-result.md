@@ -31,3 +31,30 @@ No new Nano or Jev calls were made. Task 0019 was not replayed. Live mode was
 never enabled, and private partial-run artifacts, credentials, and journals
 remain untracked and unchanged. A future task must add verified recursive
 carry-forward support before this mock-label Nano pilot can run.
+
+## Approved mock-label run
+
+After PR #11 merged, recursive preflight reconciled all verified Nano history,
+including Task 0019's settled NOAA baseline, to `$0.00371870` spent and
+`$0.49628130` remaining. The frozen source hashes matched Task 0017:
+
+- NOAA ENSO: `e32edce93aaef07ace857f347189795e75a72ae20d64b9fbfc712c93fdf4a5aa`
+- USGS magnitude/intensity: `ac09d957c82d73ce0223f965ebcd5c5de9e2da7700bcc4fe321b3a36a3ab3c8f`
+
+The packaged mock-label command ran once with a fresh durable four-call scope.
+It made **4 Nano calls**, **0 Jev calls**, and **0 COUNT/account calls**. New
+Nano settled cost was **$0.00054015** (632 input tokens, 331 output tokens),
+leaving `$0.49574115` under the original `$0.50` ceiling after verified prior
+spend. All four responses were accepted; no retries or extra calls occurred.
+
+| Passage | Arm | Input/output tokens | Cost | Latency | Citation audit |
+|---|---|---:|---:|---:|---|
+| NOAA | baseline | 153 / 85 | $0.00013685 | 2340 ms | IDs valid; claims uncited; support unverified |
+| NOAA | mock-labeled | 179 / 95 | $0.00015455 | 1999 ms | IDs valid; claims uncited; support unverified |
+| USGS | baseline | 139 / 74 | $0.00012030 | 1728 ms | IDs valid; all three cited; support unverified |
+| USGS | mock-labeled | 161 / 77 | $0.00012845 | 1136 ms | IDs valid; claims uncited; support unverified |
+
+The local labels were data only; no real Jev quality or billing conclusion is
+drawn. The prior Task 0019 Jev reservation and its uncharged HTTP 402 outcome
+were not read, released, or rewritten. Live mode was restored to false and raw
+responses, credentials, and private journals remain untracked.
