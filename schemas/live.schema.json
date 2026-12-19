@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Conjecture Lens live control and usage reports",
+  "$defs": {
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "status",
+        "dispatchReservations",
+        "estimatedUsd",
+        "unknownHeldUsd",
+        "remainingUsd",
+        "maxSpendUsd",
+        "maxCalls",
+        "halted",
+        "billedUsd",
+        "providers"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "status": {
+          "const": "live-usage"
+        },
+        "dispatchReservations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimatedUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unknownHeldUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "remainingUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maxSpendUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxCalls": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "halted": {
+          "type": "boolean"
+        },
+        "billedUsd": {
+          "const": null
+        },
+        "providers": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "settledCalls",
+              "inputTokens",
+              "outputTokens",
+              "cachedInputTokens",
+              "chargedTokens",
+              "chargedCredits",
+              "estimatedUsd"
+            ],
+            "properties": {
+              "provider": {
+                "enum": [
+                  "jev",
+                  "nano-count",
+                  "nano"
+                ]
+              },
+              "settledCalls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "inputTokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "outputTokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cachedInputTokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chargedTokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chargedCredits": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimatedUsd": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "providerLimits": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nano",
+            "jev"
+          ],
+          "properties": {
+            "nano": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "maxSpendUsd",
+                "estimatedUsd",
+                "unknownHeldUsd",
+                "remainingUsd"
+              ],
+              "properties": {
+                "maxSpendUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "estimatedUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "unknownHeldUsd": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "remainingUsd": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            "jev": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "maxCalls",
+                "dispatchReservations",
+                "maxInputTokens",
+                "inputTokens",
+                "unknownHeldInputTokens",
+                "remainingInputTokens",
+                "maxCredits",
+                "chargedCredits",
+                "unknownHeldCredits",
+                "remainingCredits"
+              ],
+              "properties": {
+                "maxCalls": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "dispatchReservations": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "maxInputTokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "inputTokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknownHeldInputTokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "remainingInputTokens": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "maxCredits": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "chargedCredits": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknownHeldCredits": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "remainingCredits": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "status",
+        "ready",
+        "blockers",
+        "nanoModel",
+        "nanoRetirement",
+        "jevModel",
+        "actualCalls",
+        "credentialsChecked"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "status": {
+          "const": "live-preflight"
+        },
+        "ready": {
+          "type": "boolean"
+        },
+        "blockers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "nanoModel": {
+          "const": "gpt-5.4-nano-2026-03-17"
+        },
+        "nanoRetirement": {
+          "const": "2027-04-01"
+        },
+        "jevModel": {
+          "enum": [
+            "jev-1.13",
+            "jev-1.14"
+          ]
+        },
+        "actualCalls": {
+          "const": 0
+        },
+        "credentialsChecked": {
+          "const": false
+        }
+      }
+    },
+    {
+      "$ref": "#/$defs/usage"
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "status",
+        "outcome",
+        "condition",
+        "fixtureId",
+        "representation",
+        "ledger",
+        "usage"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "status": {
+          "const": "live-result"
+        },
+        "outcome": {
+          "enum": [
+            "completed",
+            "incomplete",
+            "refused",
+            "review"
+          ]
+        },
+        "condition": {
+          "const": "jev-routed-exploratory"
+        },
+        "fixtureId": {
+          "enum": [
+            "library",
+            "bus",
+            "inventory",
+            "museum",
+            "reading"
+          ]
+        },
+        "representation": {
+          "enum": [
+            "prose",
+            "json"
+          ]
+        },
+        "ledger": {
+          "type": "string",
+          "minLength": 1
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        }
+      }
+    }
+  ]
+}

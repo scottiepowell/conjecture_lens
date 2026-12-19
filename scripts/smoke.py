@@ -22,9 +22,16 @@ for name in ('plan', 'status'):
     VALIDATORS[name] = Draft202012Validator(schema, format_checker=FormatChecker())
 
 with zipfile.ZipFile(JAR) as jar:
+    assert b'Apache License' in jar.read('META-INF/licenses/gson-LICENSE.txt')
     assert not any('reviewer' in name or 'answer-key' in name or 'accounting-only' in name for name in jar.namelist())
     class_bytes = b''.join(jar.read(n) for n in jar.namelist() if n.endswith('.class'))
-    assert b'java/net/' not in class_bytes and b'getenv' not in class_bytes
+    # Live transport and Gson now contain network type references. Keep this static
+    # check on the unchanged offline core, plus syscall checks on actual commands.
+    offline = ('Planner', 'Fixtures', 'Budget', 'Config', 'Fields', 'Staging', 'Estimate', 'Scenario', 'MockKeys', 'MockProvider')
+    offline_bytes = b''.join(jar.read(n) for n in jar.namelist()
+                            if n.startswith('org/conjecturelens/') and n.endswith('.class')
+                            and n.rsplit('/', 1)[-1].split('$')[0].split('.')[0] in offline)
+    assert b'java/net/' not in offline_bytes and b'getenv' not in offline_bytes
     assert b'REVIEWER_ONLY' not in class_bytes
 
 (ROOT / '.tools').mkdir(exist_ok=True)

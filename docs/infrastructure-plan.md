@@ -239,3 +239,46 @@ is read from the environment, no network provider exists, and mock output is nev
 reported as a live run. Budget estimates combine explicit input/output assumptions
 and unverified user-supplied rates, with separate provider and combined caps and
 full-ceiling reservations. Actual usage and billing remain unknown.
+
+### Task 0006 standing mailbox GitOps clarification, 2026-12-18
+
+The user now requests normal commits and pushes for each authorized mailbox task
+or test pass, with pull requests reserved for major changes. The root `AGENTS.md`
+and `inbox/AGENTS.md` define the standing workflow; new prompts use
+`docs/mailbox-task-template.md`. Routine work continues on the current branch and
+pushes its matching origin branch, including the final outbox record, then verifies
+remote/local equality. No automatic main merge or deployment is implied. Major
+changes use a separate codex branch and draft PR unless the user directs otherwise.
+
+Earlier inboxes remain immutable historical scope records; their no-push clauses
+are not the standing policy for newly authorized tasks. Explicit later user/task
+restrictions still take precedence. Live-provider and data/credential gates remain
+unchanged.
+
+### Task 0007 routing clarification, 2026-12-18
+
+The user authorizes Jev-ai.org decision routing before GPT-5.4 Nano and basic usage
+tracking, using the supplied local key files. The separate live CLI is documented
+in `docs/live-routing.md`; it is not the primary Nano-alone pilot. The Nano snapshot
+is pinned and refuses activation from its documented April 1, 2027 shutdown date.
+The explicit user-supplied key-file locations supersede the original preference
+against persisted keys for this local setup only; credentials stay server-side,
+owner-only, uncommitted, and unlogged. The configured live path uses no mocks.
+Synthetic responses appear only in tests and the earlier dedicated mock commands.
+
+Wiring approval does not supply missing dollar/call caps, account rates, fixture
+approval, or authorize paid validation. The local config remains disabled. No
+provider API calls, deployments, or mailbox senders run under Task 0007. Durable
+reservations and a fixed ledger location prevent silent restarts/cwd changes from
+resetting usage; no automatic reconciliation or budget reset is provided.
+
+### Task 0008 budget and merge authorization, 2026-12-19
+
+The user confirms Nano USD 0.50 and authorizes reviewing/merging the open PRs.
+Jev credit terminology was clarified: a welcome credit covers one decision, not
+one million tokens. The local setup is conservatively capped at one Jev decision,
+one credit, and the full 32,000-token context, with three total HTTP requests.
+No purchase or live inference is authorized by this setup/merge task. Provider
+caps are enforced separately and survive journal replay; empty existing journals
+now halt rather than resetting state. PR #2 will target main because PR #1 already
+merged the original publication branch. Historical inboxes remain immutable.

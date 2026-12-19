@@ -28,3 +28,8 @@ __pycache__/
 *.jks
 *.p12
 *.pfx
+
+# Live-provider local setup and durable private usage journal
+api-key-*
+config/live.properties
+usage.jsonl
