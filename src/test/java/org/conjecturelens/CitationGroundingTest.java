@@ -66,6 +66,14 @@ final class CitationGroundingTest {
         assertEquals("unverified; ID validity does not establish semantic support", wrong.get("claimSupport"));
     }
 
+    @Test void mixedValidAndBareOccurrencesKeepCitationAndBareSignalsSeparate() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Cats are mammals.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "Cats are mammals [p1], as noted in p1.");
+        assertEquals(List.of("p1"), audit.get("citedIds"));
+        assertEquals(List.of("p1"), audit.get("bareIds"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void citationAuditRunsThroughTheCliEntryPointWithFakeResponseFiles() throws Exception {
         Path dir = Files.createTempDirectory("citation-cli-");
         Path source = dir.resolve("source.json"), response = dir.resolve("response.txt");

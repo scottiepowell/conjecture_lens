@@ -61,12 +61,16 @@ final class CitationGrounding {
             if (source.textById().containsKey(id)) cited.add(id); else unknown.add(id);
         }
         var bare = new ArrayList<String>(); var malformed = new ArrayList<String>();
-        var bracketed = new java.util.HashSet<String>();
+        var bracketSpans = new ArrayList<int[]>();
         var brackets = Pattern.compile("\\[([^]]*)\\]").matcher(response == null ? "" : response);
-        while (brackets.find()) { String token = brackets.group(1); bracketed.add(token); if (!token.matches("(?:ID:\\s*)?[A-Za-z0-9_.-]+")) malformed.add(token); }
+        while (brackets.find()) { String token = brackets.group(1); bracketSpans.add(new int[]{brackets.start(), brackets.end()}); if (!token.matches("(?:ID:\\s*)?[A-Za-z0-9_.-]+")) malformed.add(token); }
         for (String id : source.ids()) {
-            if (Pattern.compile("\\b" + Pattern.quote(id) + "\\b").matcher(response == null ? "" : response).find()
-                && !bracketed.contains(id) && !bracketed.contains("ID: " + id) && !bracketed.contains("ID:" + id)) bare.add(id);
+            var occurrences = Pattern.compile("\\b" + Pattern.quote(id) + "\\b").matcher(response == null ? "" : response); boolean outside = false;
+            while (occurrences.find()) {
+                boolean inside = false; for (int[] span : bracketSpans) if (occurrences.start() >= span[0] && occurrences.end() <= span[1]) { inside = true; break; }
+                if (!inside) { outside = true; break; }
+            }
+            if (outside) bare.add(id);
         }
         var uncited = new ArrayList<String>();
         if (source.idsSupplied()) {
