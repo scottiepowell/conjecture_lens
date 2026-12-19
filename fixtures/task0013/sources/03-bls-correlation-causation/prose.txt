@@ -1,0 +1,6 @@
+Correlation analysis to calculate the correlation coefficients between injuries and employment by first controlling for the trend in the data. The results also indicate that injury counts are positively correlated with employment. The following text tabulation illustrates correlation coefficients between detrended employment and claim counts, and shows that the correlation is highest in France, with the United States and Canada very close behind, and lowest in Finland and Sweden:
+
+Canada | Finland | France | United States | Sweden
+Correlation | 0.6328 | 0.4546 | 0.8027 | 0.6263 | 0.4818
+
+It is clear that employment and injuries do move together after controlling for linear trend. Although correlation does not necessarily imply causality, it gives an idea of the degree and direction of association between variables.

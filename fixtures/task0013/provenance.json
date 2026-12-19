@@ -1,0 +1,54 @@
+[
+  {
+    "id": "01-io-competing-explanations",
+    "title": "Juno Takes Temperature of Jupiter’s Fiery Moon Io",
+    "url": "https://www.jpl.nasa.gov/news/nasas-juno-takes-temperature-of-jupiters-fiery-moon-io/",
+    "publisher": "NASA Jet Propulsion Laboratory; NASA/JPL-Caltech/SwRI/USGS",
+    "category": "competing explanations",
+    "retrieved": "2026-12-19",
+    "prosePath": "fixtures/task0013/sources/01-io-competing-explanations/prose.txt",
+    "jsonPath": "fixtures/task0013/sources/01-io-competing-explanations/labeled.json",
+    "proseSha256": "92b7da4276aa91804219f89cfad91903be0cf21a31137f6c342cf5ad877cbc14",
+    "jsonSha256": "8d1e850f90cf5857a4e7f6fdb06d4103a9837ce4e9cd1b5253712d65fa76191a",
+    "paragraphs": 3
+  },
+  {
+    "id": "02-census-sample-scope",
+    "title": "Phase 3-1 Source and Accuracy - Week 30",
+    "url": "https://www2.census.gov/programs-surveys/demo/technical-documentation/hhp/Phase3-1_Source_and_Accuracy_Week_30.pdf",
+    "publisher": "U.S. Census Bureau, Household Pulse Survey technical documentation",
+    "category": "limited sample or scope",
+    "retrieved": "2026-12-19",
+    "prosePath": "fixtures/task0013/sources/02-census-sample-scope/prose.txt",
+    "jsonPath": "fixtures/task0013/sources/02-census-sample-scope/labeled.json",
+    "proseSha256": "b25d01dbda68873b1ee93f36dd70e3f471f67c449ab117377ef110ffed0c1483",
+    "jsonSha256": "45b0928e8f3dbeffadbf71ef10da10274b3e50b2fc1fdf729a1e4b45b68f213a",
+    "paragraphs": 4
+  },
+  {
+    "id": "03-bls-correlation-causation",
+    "title": "An international analysis of workplace injuries",
+    "url": "https://www.bls.gov/opub/mlr/2004/03/art3full.pdf",
+    "publisher": "U.S. Bureau of Labor Statistics, Monthly Labor Review",
+    "category": "correlation versus causation",
+    "retrieved": "2026-12-19",
+    "prosePath": "fixtures/task0013/sources/03-bls-correlation-causation/prose.txt",
+    "jsonPath": "fixtures/task0013/sources/03-bls-correlation-causation/labeled.json",
+    "proseSha256": "d746cfb34693663b03f2ffe9a13a5dae9badcb7f6723b968fa07fa15845b76c6",
+    "jsonSha256": "82ace77889d6ca73b8e0977507c696ff02f2fd5e7497835e743c77b5044c927d",
+    "paragraphs": 3
+  },
+  {
+    "id": "04-bennu-unit-scope",
+    "title": "Surprising Phosphate Finding in NASA’s OSIRIS-REx Asteroid Sample",
+    "url": "https://www.nasa.gov/missions/osiris-rex/surprising-phosphate-finding-in-nasas-osiris-rex-asteroid-sample/",
+    "publisher": "NASA, Goddard Space Flight Center; reporting the OSIRIS-REx Sample Analysis Team",
+    "category": "quantity with unit or denominator",
+    "retrieved": "2026-12-19",
+    "prosePath": "fixtures/task0013/sources/04-bennu-unit-scope/prose.txt",
+    "jsonPath": "fixtures/task0013/sources/04-bennu-unit-scope/labeled.json",
+    "proseSha256": "97e682f59ad1076b6d2115ebeff9ea51d86cce29c218c5fb6c30e4717dba9266",
+    "jsonSha256": "00040a8ff827e878066557586217866d35868c4a2404920a7e0ec7c6ca45755c",
+    "paragraphs": 4
+  }
+]
