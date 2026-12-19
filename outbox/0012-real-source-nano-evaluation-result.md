@@ -40,3 +40,8 @@ rights/privacy review and the scoped real-source implementation before one live 
 
 GitOps publication verification is recorded after push. No new PR is needed for
 this routine preparation; no real-source implementation is claimed complete.
+
+Preparation commit `228a1b6d06a0e44b6cc46877cb2b451cb1edc9fc` pushed to origin/main;
+remote SHA matched local HEAD and the working tree was clean. All twelve numbered
+prompts have exact result pairs. This final publication note is committed/pushed
+separately, then final SHA equality and clean status are checked again.
