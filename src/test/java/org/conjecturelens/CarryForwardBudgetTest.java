@@ -123,6 +123,19 @@ class CarryForwardBudgetTest {
         Files.writeString(nested, header.replace(snapshot.journals().get(1).path(), snapshot.journals().get(0).path()) + "\n" + reserve + "\n" + settle + "\n");
         assertThrows(Failure.class, () -> AccountingChain.verifyNested(Path.of(snapshot.journals().get(0).path()), snapshot.journals().get(0).fingerprint(),
             Path.of(snapshot.journals().get(1).path()), snapshot.journals().get(1).fingerprint(), nested, nestedFp, CEILING));
+        Path nested2 = temp.resolve("nested2.jsonl"); String nestedFp2 = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+        var base = combined;
+        var links2 = base.journals().stream().map(p -> Map.of("path", p.path(), "configSha256", p.fingerprint(), "settledUsd", p.settledUsd(), "heldUsd", BigDecimal.ZERO, "dispatches", p.dispatches())).toList();
+        String h2 = Json.encode(Fixtures.object("event", "header", "schemaVersion", 1, "scopeFingerprint", nestedFp2, "cumulativeCapUsd", CEILING,
+            "priorSettledUsd", base.settledUsd(), "priorHeldUsd", 0, "priorJournals", links2));
+        String r2 = Json.encode(Fixtures.object("event", "reserve", "id", "nested-2", "sequence", 1, "provider", "nano", "allowanceUsd", ALLOWANCE));
+        String s2 = Json.encode(Fixtures.object("event", "settle", "id", "nested-2", "estimatedUsd", new BigDecimal("0.00015810"), "usage", USAGE, "result", RESULT));
+        Files.writeString(nested2, h2 + "\n" + r2 + "\n" + s2 + "\n"); Files.setPosixFilePermissions(nested2, PosixFilePermissions.fromString("rw-------"));
+        Files.writeString(nested, header + "\n" + reserve + "\n" + settle + "\n");
+        var recursive = AccountingChain.verifyRecursive(Path.of(snapshot.journals().get(0).path()), snapshot.journals().get(0).fingerprint(),
+            Path.of(snapshot.journals().get(1).path()), snapshot.journals().get(1).fingerprint(), nested, nestedFp, nested2, nestedFp2, CEILING);
+        assertEquals(new BigDecimal("0.00371870"), recursive.settledUsd());
+        assertEquals(new BigDecimal("0.49628130"), recursive.remainingUsd());
     }
 
     @Test void realCliCarryPathUsesSharedScopeAndKeepsPriorJournalsUntouched() throws Exception {
