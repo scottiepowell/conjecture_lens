@@ -69,12 +69,13 @@ final class LiveLedger implements AutoCloseable {
             var ledger = new LiveLedger(file, lock, config);
             if (created) {
                 ledger.append(object("event", "header", "schemaVersion", 1, "configSha256", config.fingerprint(),
+                    "usdAccountingScope", config.unpricedJev() ? "nano-only" : "all-providers",
                     "pricing", object("rateDate", config.get("rateDate"),
                         "nanoInputUsdPerMillion", config.decimal("nanoInputUsdPerMillion"),
                         "nanoOutputUsdPerMillion", config.decimal("nanoOutputUsdPerMillion"),
-                        "nanoCountUsdPerCall", config.decimal("nanoCountUsdPerCall"),
-                        "jevInputUsdPerMillion", config.decimal("jevInputUsdPerMillion"),
-                        "jevCreditUsd", config.decimal("jevCreditUsd"))));
+                        "nanoCountUsdPerCall", config.rateOrNull("nanoCountUsdPerCall"),
+                        "jevInputUsdPerMillion", config.rateOrNull("jevInputUsdPerMillion"),
+                        "jevCreditUsd", config.rateOrNull("jevCreditUsd"))));
                 // Persist the directory entry as well as the journal bytes (Linux/POSIX runtime).
                 createdParents.addFirst(directory);
                 for (Path parent : createdParents)
@@ -118,14 +119,19 @@ final class LiveLedger implements AutoCloseable {
         if (additionalCalls > config.integer("maxCalls") - calls) throw new Failure(Failure.Code.CALL_CAP);
         if (estimated.add(allowance).compareTo(config.combinedCap()) > 0) throw new Failure(Failure.Code.SPEND_CAP);
     }
+    void ensureNanoRoom() {
+        BigDecimal allowance = config.nanoAllowance().add(config.countAllowance());
+        ensureRoom(config.measurementMode() ? 1 : 2, allowance);
+        ensureProviderRoom("nano", allowance);
+    }
     void ensureRouteRoom() {
-        ensureRoom(3, config.jevAllowance().add(config.nanoAllowance()).add(config.decimal("nanoCountUsdPerCall")));
+        ensureRoom(config.measurementMode() ? 2 : 3, config.jevAllowance().add(config.nanoAllowance()).add(config.countAllowance()));
         ensureProviderRoom("jev", config.jevAllowance());
-        ensureProviderRoom("nano", config.nanoAllowance().add(config.decimal("nanoCountUsdPerCall")));
+        ensureProviderRoom("nano", config.nanoAllowance().add(config.countAllowance()));
     }
     private void ensureProviderRoom(String provider, BigDecimal allowance) {
         if (provider.equals("jev")) {
-            if (config.integer("jevMaxInputTokensPerRun") < 32000) throw new Failure(Failure.Code.LIVE_DISABLED);
+            if (!config.measurementMode() && config.integer("jevMaxInputTokensPerRun") < 32000) throw new Failure(Failure.Code.LIVE_DISABLED);
             if (jevCalls >= config.integer("jevMaxCalls")) throw new Failure(Failure.Code.CALL_CAP);
             // The API chooses the wallet. Reserve both possible outcomes before dispatch.
             if (jevInputTokens + 32000 > config.integer("jevMaxInputTokens")
@@ -171,6 +177,7 @@ final class LiveLedger implements AutoCloseable {
             jevCredits += count(obj(e, "usage"), "chargedCredits");
         } else nanoEstimated = nanoEstimated.add(cost);
         e.addProperty("provider", str(pending, "provider"));
+        e.addProperty("sequence", count(pending, "sequence"));
         settled.add(e); pending = null;
     }
     private void append(Map<String, Object> event) throws IOException {
@@ -181,6 +188,33 @@ final class LiveLedger implements AutoCloseable {
             while (buffer.hasRemaining()) file.write(buffer);
             file.force(true);
         } catch (IOException e) { poisoned = true; throw e; }
+    }
+    int dispatchCount() { return calls; }
+    Map<String, Object> passReport(int afterSequence) {
+        long input = 0, output = 0, jevInput = 0, chargedTokens = 0, credits = 0;
+        BigDecimal nanoCost = BigDecimal.ZERO, jevCost = BigDecimal.ZERO;
+        int completed = 0;
+        for (JsonObject e : settled) {
+            if (count(e, "sequence") <= afterSequence) continue;
+            completed++;
+            JsonObject u = obj(e, "usage");
+            String provider = str(e, "provider");
+            // Counting requests repeat the generation input, so exclude them from model totals.
+            if (!provider.equals("nano-count")) {
+                input += count(u, "inputTokens"); output += count(u, "outputTokens");
+            }
+            if (provider.equals("jev")) {
+                jevInput += count(u, "inputTokens");
+                chargedTokens += count(u, "chargedTokens"); credits += count(u, "chargedCredits");
+                jevCost = jevCost.add(number(e, "estimatedUsd"));
+            } else nanoCost = nanoCost.add(number(e, "estimatedUsd"));
+        }
+        return object("dispatchReservations", calls - afterSequence, "settledCalls", completed,
+            "inputTokens", BigDecimal.valueOf(input), "outputTokens", BigDecimal.valueOf(output), "totalTokens", BigDecimal.valueOf(input + output),
+            "jevInputTokens", BigDecimal.valueOf(jevInput), "jevChargedTokens", BigDecimal.valueOf(chargedTokens), "jevChargedCredits", BigDecimal.valueOf(credits),
+            "jevInputBaseline", config.integer("jevMaxInputTokensPerRun"),
+            "jevAboveBaseline", jevInput > config.integer("jevMaxInputTokensPerRun"),
+            "nanoEstimatedUsd", nanoCost, "jevEstimatedUsd", config.unpricedJev() ? null : jevCost);
     }
     Map<String, Object> report() {
         var providers = new ArrayList<Map<String, Object>>();
@@ -196,7 +230,7 @@ final class LiveLedger implements AutoCloseable {
             }
             providers.add(object("provider", provider, "settledCalls", completed, "inputTokens", BigDecimal.valueOf(input),
                 "outputTokens", BigDecimal.valueOf(output), "cachedInputTokens", BigDecimal.valueOf(cached), "chargedTokens", BigDecimal.valueOf(chargedTokens),
-                "chargedCredits", BigDecimal.valueOf(credits), "estimatedUsd", cost));
+                "chargedCredits", BigDecimal.valueOf(credits), "estimatedUsd", provider.equals("jev") && config.unpricedJev() ? null : cost));
         }
         BigDecimal held = pending == null ? BigDecimal.ZERO : number(pending, "allowanceUsd");
         boolean jevPending = pending != null && str(pending, "provider").equals("jev");
@@ -205,7 +239,8 @@ final class LiveLedger implements AutoCloseable {
                 "estimatedUsd", nanoEstimated, "unknownHeldUsd", nanoHeld,
                 "remainingUsd", config.decimal("nanoMaxSpendUsd").subtract(nanoEstimated).subtract(nanoHeld)),
             "jev", object("maxCalls", config.integer("jevMaxCalls"), "dispatchReservations", jevCalls,
-                "maxInputTokensPerRun", config.integer("jevMaxInputTokensPerRun"),
+                "maxInputTokensPerRun", config.measurementMode() ? null : config.integer("jevMaxInputTokensPerRun"),
+                "inputTokensPerRunBaseline", config.integer("jevMaxInputTokensPerRun"),
                 "maxInputTokens", config.integer("jevMaxInputTokens"), "inputTokens", BigDecimal.valueOf(jevInputTokens),
                 "unknownHeldInputTokens", jevPending ? 32000 : 0,
                 "remainingInputTokens", BigDecimal.valueOf(config.integer("jevMaxInputTokens") - jevInputTokens - (jevPending ? 32000 : 0)),
@@ -213,9 +248,9 @@ final class LiveLedger implements AutoCloseable {
                 "unknownHeldCredits", jevPending ? 1 : 0,
                 "remainingCredits", BigDecimal.valueOf(config.integer("jevMaxCredits") - jevCredits - (jevPending ? 1 : 0))));
         return object("schemaVersion", 1, "status", "live-usage", "dispatchReservations", calls,
-            "estimatedUsd", estimated, "unknownHeldUsd", held,
-            "remainingUsd", config.combinedCap().subtract(estimated).subtract(held),
-            "maxSpendUsd", config.combinedCap(), "maxCalls", config.integer("maxCalls"),
+            "estimatedUsd", config.unpricedJev() ? null : estimated, "unknownHeldUsd", config.unpricedJev() ? null : held,
+            "remainingUsd", config.unpricedJev() ? null : config.combinedCap().subtract(estimated).subtract(held),
+            "maxSpendUsd", config.unpricedJev() ? null : config.combinedCap(), "maxCalls", config.integer("maxCalls"),
             "halted", pending != null || poisoned, "billedUsd", null, "providers", providers, "providerLimits", limits);
     }
     @Override public void close() throws IOException { try { lock.release(); } finally { file.close(); } }

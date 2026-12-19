@@ -1,7 +1,7 @@
 # Task 0010 result
 
 Date: 2026-12-19
-Status: in progress — proposal written; awaiting review before execution.
+Status: completed — proposal written and subsequently approved for execution in Task 0011.
 
 The requested next task is recorded in the matching inbox prompt. It proposes
 one Nano-only Alder library baseline, then one Jev routing pass with at most one
@@ -23,3 +23,10 @@ execute it merely because the prompt has been committed.
 GitOps: prompt committed before this result; proposal and result are published to
 the existing origin branch. Final remote/local equality and clean status are
 checked after the push and reported in the conversation.
+
+## Subsequent authorization
+
+The user's next instruction explicitly authorized execution and the synthetic
+source. Task 0011 records that new scope without modifying this task's immutable
+inbox. Its matching result contains implementation, offline tests, and measured
+live usage. Earlier descriptions above record the proposal-time state.

@@ -1,5 +1,7 @@
 # Server-side paths only; never paste credentials into configuration.
 liveEnabled=false
+# Explicit opt-in: measure Jev against a baseline; skip Nano count endpoint and reserve full context.
+measurementMode=false
 fixturesApproved=false
 ratesConfirmed=false
 nanoModel=gpt-5.4-nano-2026-03-17

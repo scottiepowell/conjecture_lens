@@ -303,3 +303,13 @@ output, charged tokens and credits separately; do not assume account balance.
 Only task authoring is authorized at this stage. Runtime settings and the earlier
 blocking guard remain unchanged pending review and implementation. See the
 immutable Task 0010 prompt for proposed execution bounds and acceptance criteria.
+
+### Task 0011 execution authorization, 2026-12-19
+
+The user approves executing the proposed synthetic measurement task, including
+its Alder library fixture. This supersedes Task 0010's pending review. Jev usage
+is measured after each pass; the earlier 1,000-token hard prerequisite is removed
+only in explicit measurement mode. One Nano baseline and one Jev routing pass
+share the Nano USD 0.50 budget and durable accounting. No account balance is
+assumed. Measurement mode avoids the unpriced count endpoint by reserving the
+full Nano context allowance and uses native Jev units without invented rates.

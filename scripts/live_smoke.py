@@ -21,6 +21,15 @@ assert contract['result']['usage']['providers'][0]['chargedTokens'] == 503
 assert contract['result']['usage']['providers'][2]['cachedInputTokens'] == 50
 assert abs(contract['result']['usage']['estimatedUsd'] - 0.001649) < 1e-12
 
+measurement = json.loads((ROOT / 'target/synthetic-measurement-contract.json').read_text())
+assert measurement['validation'] == 'synthetic-contract-only' and measurement['networkCalls'] == 0
+for condition in ('baseline', 'routed'):
+    validate(measurement[condition])
+assert measurement['baseline']['passUsage']['totalTokens'] == 120
+assert measurement['routed']['passUsage']['totalTokens'] == 693
+assert measurement['routed']['usage']['estimatedUsd'] is None
+assert measurement['routed']['passUsage']['jevEstimatedUsd'] is None
+
 with tempfile.TemporaryDirectory(prefix='live-smoke-', dir=ROOT / '.tools') as tmp:
     work = Path(tmp)
     config = work / 'live.properties'

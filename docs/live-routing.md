@@ -222,3 +222,46 @@ includes scaffolding, then implement and validate it before a live test. Any
 increase to the user's 1,000 limit requires a new explicit instruction. Existing
 unset account rates and activation/fixture gates remain visible; no prices are
 silently assumed and no purchase or automatic scaling occurs.
+
+## Measurement experiment (Tasks 0010–0011)
+
+Task 0011 supersedes the pending review of Task 0010 and approves the fictional
+Alder library source for one Nano-only baseline followed by one Jev routing pass.
+The routed pass may generate one more Nano summary. The user has replaced the
+1,000-token hard gate with a measurement baseline for this experiment.
+
+Explicit `measurementMode=true` enables this behavior. `live-nano CONFIG library
+prose --authorize-live` runs the baseline; the existing `live` command runs the
+routed pass. The default example remains disabled with measurement mode off.
+Both commands use the same durable ledger and Nano USD 0.50 budget. The initial
+experiment allows three total generation/decision dispatches, one Jev decision,
+and at most one credit fallback. These are experiment bounds, not estimates of
+account balance. No automatic retries, purchases, or scaling are performed.
+
+Measurement mode skips the Nano token-count endpoint entirely. It requires
+`nanoMaxInputTokens=400000-nanoMaxOutputTokens`, reserving a conservative full-
+context generation allowance before the call and settling actual response usage.
+With 512 output tokens and the documented standard input/output rates, that holds
+USD 0.0805376 per Nano generation. It does not send that many tokens: the source
+is the same three-line fixture. Existing counted mode remains unchanged.
+
+Jev token and credit rates may remain UNSET in measurement mode. Native usage is
+recorded without inventing a dollar conversion. When either Jev valuation is
+unknown, public aggregate and Jev USD estimates are null; the Nano provider limit
+still shows its own estimate, held allowance, and remaining dollars. An explicit
+combined dollar cap is rejected in this case because it cannot be evaluated.
+The journal header labels internal dollar arithmetic as nano-only; internal zero
+Jev dollar entries are excluded amounts, not claims of free service. Pending
+Jev requests still reserve native tokens/credits and block subsequent dispatch.
+
+`passUsage` reports only the current invocation, separately from cumulative
+`usage`. Input/output totals exclude duplicate input from count-only requests.
+Jev input tokens, charged wallet tokens and credits are separate. The report
+compares input usage with the baseline and does not claim a hard per-run cap in
+measurement mode. Source/model metadata and provider outputs remain in the
+private ignored journal. One sample is an observation, not an average or a
+reliable forecast for a larger corpus.
+
+Public pricing reference: [GPT-5.4 Nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano),
+checked December 19, 2026. Estimates use uncached standard input pricing
+conservatively; actual invoices or account-specific adjustments may differ.
