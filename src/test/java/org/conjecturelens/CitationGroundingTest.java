@@ -55,6 +55,17 @@ final class CitationGroundingTest {
         assertEquals("unverified; ID validity does not establish semantic support", wrong.get("claimSupport"));
     }
 
+    @Test void bareMalformedAndSemanticallyWrongCitationsAreDistinct() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Cats are mammals.\"},{\"id\":\"p2\",\"text\":\"Dogs bark.\"}]}";
+        var bare = CitationGrounding.audit(source, "json", "Cats are mammals, p1.");
+        assertEquals(List.of("p1"), bare.get("bareIds"));
+        var malformed = CitationGrounding.audit(source, "json", "Cats are mammals [p1 extra].");
+        assertEquals(List.of("p1 extra"), malformed.get("malformedCitations"));
+        var wrong = CitationGrounding.audit(source, "json", "Cats bark [p2].");
+        assertEquals(List.of("p2"), wrong.get("citedIds"));
+        assertEquals("unverified; ID validity does not establish semantic support", wrong.get("claimSupport"));
+    }
+
     @Test void citationAuditRunsThroughTheCliEntryPointWithFakeResponseFiles() throws Exception {
         Path dir = Files.createTempDirectory("citation-cli-");
         Path source = dir.resolve("source.json"), response = dir.resolve("response.txt");

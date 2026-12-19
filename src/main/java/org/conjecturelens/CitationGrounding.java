@@ -60,6 +60,14 @@ final class CitationGrounding {
             String id = matcher.group(1);
             if (source.textById().containsKey(id)) cited.add(id); else unknown.add(id);
         }
+        var bare = new ArrayList<String>(); var malformed = new ArrayList<String>();
+        var bracketed = new java.util.HashSet<String>();
+        var brackets = Pattern.compile("\\[([^]]*)\\]").matcher(response == null ? "" : response);
+        while (brackets.find()) { String token = brackets.group(1); bracketed.add(token); if (!token.matches("(?:ID:\\s*)?[A-Za-z0-9_.-]+")) malformed.add(token); }
+        for (String id : source.ids()) {
+            if (Pattern.compile("\\b" + Pattern.quote(id) + "\\b").matcher(response == null ? "" : response).find()
+                && !bracketed.contains(id) && !bracketed.contains("ID: " + id) && !bracketed.contains("ID:" + id)) bare.add(id);
+        }
         var uncited = new ArrayList<String>();
         if (source.idsSupplied()) {
             for (String claim : claims(response == null ? "" : response))
@@ -68,10 +76,11 @@ final class CitationGrounding {
         var valid = new LinkedHashSet<>(cited);
         return object("idsSupplied", source.idsSupplied(), "requestIds", source.ids(),
             "citedIds", List.copyOf(valid), "unknownIds", List.copyOf(new LinkedHashSet<>(unknown)),
-            "uncitedClaims", List.copyOf(uncited), "citationValidity", unknown.isEmpty(),
+            "bareIds", List.copyOf(new LinkedHashSet<>(bare)), "malformedCitations", List.copyOf(malformed),
+            "uncitedClaims", List.copyOf(uncited), "citationValidity", unknown.isEmpty() && bare.isEmpty() && malformed.isEmpty(),
             "claimsRequireCitations", source.idsSupplied(),
             "claimSupport", "unverified; ID validity does not establish semantic support",
-            "valid", unknown.isEmpty() && uncited.isEmpty());
+            "valid", unknown.isEmpty() && bare.isEmpty() && malformed.isEmpty() && uncited.isEmpty());
     }
 
     private static List<String> claims(String response) {
