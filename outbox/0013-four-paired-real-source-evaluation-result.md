@@ -1,7 +1,7 @@
 # Task 0013 result
 
 Date: 2026-12-19
-Status: completed preparation — awaiting explicit approval; no live API calls made.
+Status: blocked at preflight — no live API calls made.
 
 ## Merge and mailbox check
 
@@ -78,3 +78,25 @@ budget prerequisite is not met.
 No live calls, key reads, budget changes, Jev calls, retries, or private artifact
 publication occurred. The preparation is committed locally for review. Execution
 requires a separate explicit approval.
+
+
+## Execution preflight blocker
+
+The requested run did not start. The existing configured ledger is
+`runs/task0012/ledger/usage.jsonl`; replay reports two settled Nano dispatches
+(474 input, 424 output, USD 0.00062480) and `maxCalls=2`. There are therefore no
+call slots left for Task 0013. The ledger header is fingerprint-bound to that
+configuration, so changing `maxCalls` to admit eight calls or changing the Nano
+budget would fail the journal replay rather than carry it forward. Creating a new
+ledger would reset the accounting boundary and was not authorized.
+
+The fail-closed `live-check` returned `ready:false` with blocker `liveEnabled`;
+`live-usage` confirmed `dispatchReservations:2`, `settledCalls:2`, `halted:false`,
+and zero Jev calls. The local config remains live-disabled. Fixture pair
+equivalence and scorer-key isolation had already passed offline, and all four
+fixtures are approved public sources. None is the Task 0012 Webb excerpt, so no
+replication pair applies.
+
+No provider request, Jev call, count request, retry, purchase, budget reset, or
+raw artifact was created. The run must wait for an explicit configuration/ledger
+plan that preserves prior spend without altering this journal.
