@@ -2,7 +2,7 @@
 
 ## retained observations
 
-- MWR measured thermal emission from a few inches to tens of feet
+- the instrument measured thermal emission from a few inches to tens of feet
 - temperature rose more than 40°F several feet into the surface
 - gradient was steeper than solar heating alone can explain
 
