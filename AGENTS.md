@@ -2,10 +2,12 @@
 
 ## Local scope
 
-Work only in this repository. Initial authorization covers bootstrap and planning.
-Do not create a remote, issue, push, PR, deployment, provider account, key, scheduler,
-or email sender. Implementation, live calls, and publication require a later task.
-Do not operate OpenClaw or alter other repositories.
+Work only in this repository. Task 0005 authorized publication to the existing
+`origin` repository; Task 0006 establishes standing commit-and-push authorization
+for routine, authorized mailbox work. Implementation and live calls still require
+explicit task scope. Do not create remotes, issues, deployments, provider accounts,
+keys, schedulers, or email senders without separate authorization. Do not operate
+OpenClaw or alter other repositories.
 
 ## Committed mailbox
 
@@ -18,11 +20,32 @@ Do not operate OpenClaw or alter other repositories.
 - Pair each prompt exactly with `outbox/<prompt-base>-result.md`. A missing result
   means pending, not completed. Results state `in progress`, `blocked`, or
   `completed`, and record deliverables, validation, limitations, and the next step.
-- Commit results and deliverables locally. Review staged paths and whitespace;
-  verify exact pairing, clean status, local commits, and absence of remotes for
-  this planning task. Do not add command transcripts or unrelated files.
-- Use `codex/` branches for future local task branches. A future public workflow
-  must be authorized separately; this mailbox does not authorize publication.
+- Every new numbered inbox prompt must include the GitOps requirement: validate,
+  commit the work and matching outbox result, push to the configured origin branch,
+  and verify remote/local commit equality. Use `docs/mailbox-task-template.md`.
+  `inbox/AGENTS.md` applies this requirement to all mailbox tasks, including ones
+  that omit the sentence. A later explicit task/user restriction takes precedence.
+- For each authorized routine task or test pass, complete the appropriate validation,
+  review staged paths/content and whitespace, then commit and push its deliverables
+  and matching outbox result. Push any final result update too. Record commands,
+  outcomes, commit references, and push verification; do not commit raw transcripts.
+- Routine tasks continue on the current working branch and push to its corresponding
+  branch on the existing `origin`. A new branch or pull request is not required for
+  each test/task. Do not infer permission to merge or switch publication to `main`.
+- Reserve pull requests for major changes: substantial architecture changes,
+  breaking interfaces/data formats, material authentication/security changes, or
+  significant live-provider/deployment changes. Use a `codex/` branch and a draft
+  PR for such authorized work unless the user gives different instructions. Ordinary
+  fixes, bounded additions, documentation, and validation-only tasks use direct
+  commits and pushes without a PR. Do not auto-merge a major-change PR.
+- Never force-push or overwrite unrelated remote work. If a normal push is rejected,
+  inspect the cause and reconcile safely within scope; report unresolved access or
+  protection blockers rather than claiming publication succeeded or weakening rules.
+- Verify exact numbered inbox/outbox pairing, historical inbox immutability, clean
+  status, local commits, and the pushed remote SHA. The original no-remotes check
+  applied only to bootstrap planning and is superseded by the authorized origin.
+  Review tracked content/history before publication; ignore rules alone are not
+  sufficient. Never stage ignored private inputs, run artifacts, tools, or secrets.
 
 ## Data and credentials
 

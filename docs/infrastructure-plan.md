@@ -239,3 +239,18 @@ is read from the environment, no network provider exists, and mock output is nev
 reported as a live run. Budget estimates combine explicit input/output assumptions
 and unverified user-supplied rates, with separate provider and combined caps and
 full-ceiling reservations. Actual usage and billing remain unknown.
+
+### Task 0006 standing mailbox GitOps clarification, 2026-12-18
+
+The user now requests normal commits and pushes for each authorized mailbox task
+or test pass, with pull requests reserved for major changes. The root `AGENTS.md`
+and `inbox/AGENTS.md` define the standing workflow; new prompts use
+`docs/mailbox-task-template.md`. Routine work continues on the current branch and
+pushes its matching origin branch, including the final outbox record, then verifies
+remote/local equality. No automatic main merge or deployment is implied. Major
+changes use a separate codex branch and draft PR unless the user directs otherwise.
+
+Earlier inboxes remain immutable historical scope records; their no-push clauses
+are not the standing policy for newly authorized tasks. Explicit later user/task
+restrictions still take precedence. Live-provider and data/credential gates remain
+unchanged.
