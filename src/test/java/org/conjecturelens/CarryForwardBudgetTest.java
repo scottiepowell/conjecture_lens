@@ -125,17 +125,6 @@ class CarryForwardBudgetTest {
             Path.of(snapshot.journals().get(1).path()), snapshot.journals().get(1).fingerprint(), nested, nestedFp, CEILING));
     }
 
-    @Test void actualTask0011To0013HistoryReconcilesReadOnly() throws Exception {
-        Path first = Path.of("runs/live/usage.jsonl");
-        Path second = Path.of("runs/task0012/ledger/usage.jsonl");
-        Path nested = Path.of("runs/task0013/ledger/usage.jsonl");
-        var combined = AccountingChain.verifyNested(first, "c742ca676f738fb79b1607cb93aebc9b6c563b778535352843b2ddb8e8ba3c7a",
-            second, "2742c76ac59a2af1003e9bae84ed54caef385980ea7bdda7ba260dd660ad95a7", nested,
-            "ea73d2e1bc6a0ab34656573a7b6a2025249e4f9c256ed089e0b8676b701ea3fc", CEILING);
-        assertEquals(new BigDecimal("0.00356060"), combined.settledUsd());
-        assertEquals(new BigDecimal("0.49643940"), combined.remainingUsd());
-    }
-
     @Test void realCliCarryPathUsesSharedScopeAndKeepsPriorJournalsUntouched() throws Exception {
         var snapshot = prior();
         LiveTest h = new LiveTest(); h.temp = temp; h.setup();

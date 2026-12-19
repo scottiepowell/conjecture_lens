@@ -22,6 +22,12 @@ manual offsets, or cap changes were made.
   reservations, ninth-call refusal, concurrent locks, Jev limits, and reviewer
   isolation.
 - `mvn test -q`, `mvn package -q`, and `git diff --check` pass.
+- The default Maven suite now excludes the explicit `actual-history` tag, so a
+  clean checkout with no private `runs/` directory remains green. The actual
+  journal reconciliation is available only with
+  `mvn -Dsurefire.excludedGroups= -Dtest=ActualHistoryReconciliationTest test`.
+- The opt-in actual-history check passes locally with the immutable journals and
+  reconfirms the same totals.
 - The approved smoke scope remains unchanged: at most 2 Nano dispatches,
   1 Jev decision, and $0.00580 reserved. No live, count, account, retry,
   purchase, or Task 0019 request was made; `liveEnabled=false` remains in force.
