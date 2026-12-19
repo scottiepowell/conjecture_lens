@@ -26,8 +26,15 @@ java -jar target/conjecture-lens-0.1.0.jar live-check ~/.config/conjecture-lens/
 only; `credentialsChecked` is always false. The prepared config is disabled and
 lists missing activation settings. Before an explicitly authorized live run, set:
 
-- `maxSpendUsd` and `maxCalls`: positive cumulative caps for this ledger. Calls
-  include Jev decisions, OpenAI token counting, and Nano generation attempts.
+- `nanoMaxSpendUsd`: Nano's cumulative USD cap, including token-count requests.
+  The user's local setting is **0.50**; token equivalents depend on input/output mix.
+- `jevMaxCalls`, `jevMaxInputTokens`, and `jevMaxCredits`: separate decision,
+  input-token, and credit limits. The initial local setup allows **one decision**,
+  at most **one credit**, and 32,000 input tokens (the documented maximum for that
+  single decision). A million tokens is not equivalent to one credit.
+- `maxCalls`: total HTTP-request cap (three locally: Jev, token count, Nano).
+  `maxSpendUsd` is an optional combined cap; `UNSET` derives a conservative total
+  from Nano's USD cap plus Jev's token/credit limits at the configured rates.
 - `jevInputUsdPerMillion` and `jevCreditUsd`: account-specific wallet valuations.
   Credit valuation may be explicitly zero if appropriate for this account.
 - `nanoCountUsdPerCall`: confirmed token-count request price, including an explicit
@@ -114,6 +121,14 @@ estimated USD, unknown held USD, remaining allowance, and halted state. A count
 request's input tokens describe the counted payload, not generated/billed tokens;
 do not add them to generation usage. Actual USD billing remains `null`.
 
+The `providerLimits` report shows each provider's cap, consumed allowance, unknown
+holds, and remaining allowance. Because Jev selects the wallet, each decision
+reserves both the 32,000-token possibility and the one-credit possibility, then
+releases the unused allowance. If either cannot fit, no request is sent. The one-
+decision cap applies even if the API spends paid tokens instead of the free credit.
+Thus one credit cannot silently enable multiple token-paid runs. A zero-credit cap
+blocks Jev dispatch because this API offers no documented way to disable fallback.
+
 The private `usage.jsonl` journal is mode 0600 under the configured directory.
 An exclusive file lock serializes runs. Before dispatch, a reservation is appended
 and forced to disk; valid usage settles it. It stores request identifiers, fixture
@@ -125,7 +140,7 @@ remaining caps before even the Jev request can start.
 Timeouts, transport errors, non-200 responses, invalid usage, and interrupted writes
 retain the reservation and halt further dispatch, including after restart. Even a
 zero-dollar pending count request halts. Unknown allowance is not reported as billed
-money. Truncated/corrupt journals and changed budget/pricing identities are rejected.
+money. Truncated/corrupt journals, including an existing empty file, and changed budget/pricing identities are rejected.
 Disabling activation does not change the ledger identity or block usage inspection.
 The 16 MB journal limit fails closed; this is a tiny pilot journal, not a database.
 
@@ -157,3 +172,21 @@ Gson 2.13.2 is the new runtime JSON parser, included with its license in the JAR
 Maven Shade 3.6.1. No browser/Docker/provider account validation is claimed or needed
 for this CLI-only change. Live authentication and full provider interoperability
 remain unverified until an authorized capped run.
+
+## Credit versus token balance
+
+Jev's welcome credit is a voucher for one decision request with up to 20 questions
+about the same input. A paid token balance instead deducts the input tokens that
+request actually consumes, including question/scaffolding overhead. A 500-token
+request deducts 500 tokens, not one million. The wallets are alternatives: paid
+tokens first, then one credit if tokens cannot cover the request; never both for
+one request. Output is free. No token purchase is needed for one test if the welcome
+credit is available and valid. See [Jev pricing](https://jev-ai.org/pricing/).
+
+Task 0008 configures a conservative one-decision start while the user learns these
+units; it does not buy a plan or activate inference. Paid-wallet rates, Nano count
+pricing, fixture approval, and explicit live-run activation remain unconfirmed.
+Existing pre-Task-0008 configs need the four new provider-cap fields. No journal is
+migrated or deleted automatically; changed config identity fails closed. Old report
+version 1 remains readable; the additional `providerLimits` object is optional in
+the schema for historical reports but is emitted by the updated CLI.

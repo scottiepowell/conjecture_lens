@@ -271,3 +271,14 @@ approval, or authorize paid validation. The local config remains disabled. No
 provider API calls, deployments, or mailbox senders run under Task 0007. Durable
 reservations and a fixed ledger location prevent silent restarts/cwd changes from
 resetting usage; no automatic reconciliation or budget reset is provided.
+
+### Task 0008 budget and merge authorization, 2026-12-19
+
+The user confirms Nano USD 0.50 and authorizes reviewing/merging the open PRs.
+Jev credit terminology was clarified: a welcome credit covers one decision, not
+one million tokens. The local setup is conservatively capped at one Jev decision,
+one credit, and the full 32,000-token context, with three total HTTP requests.
+No purchase or live inference is authorized by this setup/merge task. Provider
+caps are enforced separately and survive journal replay; empty existing journals
+now halt rather than resetting state. PR #2 will target main because PR #1 already
+merged the original publication branch. Historical inboxes remain immutable.

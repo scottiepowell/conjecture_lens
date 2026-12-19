@@ -8,8 +8,14 @@ nanoKeyFile=~/.config/conjecture-lens/api-key-openai-nano
 jevKeyFile=~/.config/conjecture-lens/api-key-conjecture-lens
 # Fixed absolute path: changing shell directories must not reset your budget.
 ledgerDirectory=UNSET
+# Optional combined cap; UNSET derives a total from the provider limits and rates.
 maxSpendUsd=UNSET
-maxCalls=UNSET
+maxCalls=30
+nanoMaxSpendUsd=0.50
+# Credit and token allowances are different; confirm the intended Jev budget.
+jevMaxCalls=UNSET
+jevMaxInputTokens=UNSET
+jevMaxCredits=UNSET
 nanoMaxInputTokens=4096
 nanoMaxOutputTokens=512
 timeoutSeconds=30

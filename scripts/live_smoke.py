@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='live-smoke-', dir=ROOT / '.tools') as t
     assert check.returncode == 0 and not check.stderr
     preflight = json.loads(check.stdout); validate(preflight)
     assert preflight['ready'] is False and preflight['credentialsChecked'] is False
-    assert {'liveEnabled', 'fixturesApproved', 'ratesConfirmed', 'maxSpendUsd', 'maxCalls',
+    assert {'liveEnabled', 'fixturesApproved', 'ratesConfirmed', 'jevMaxCalls', 'jevMaxInputTokens', 'jevMaxCredits',
             'jevInputUsdPerMillion', 'jevCreditUsd', 'nanoCountUsdPerCall'} <= set(preflight['blockers'])
     for args, expected in [(('live', str(config), 'library', 'prose', '--authorize-live'), 'LIVE_DISABLED'),
                            (('live', str(config), 'library', 'prose'), 'USAGE'),
@@ -51,12 +51,14 @@ with tempfile.TemporaryDirectory(prefix='live-smoke-', dir=ROOT / '.tools') as t
     assert not (work / 'runs').exists()
     # Usage reporting is local and works with activation off; these are fake test rates/caps.
     for name, value in {'maxSpendUsd':'1', 'maxCalls':'3', 'jevInputUsdPerMillion':'3',
-                        'jevCreditUsd':'0.02', 'nanoCountUsdPerCall':'0'}.items():
+                        'jevCreditUsd':'0.02', 'nanoCountUsdPerCall':'0', 'jevMaxCalls':'1', 'jevMaxInputTokens':'1000000', 'jevMaxCredits':'1'}.items():
         source = source.replace(f'{name}=UNSET', f'{name}={value}')
     source = source.replace('ledgerDirectory=UNSET', f'ledgerDirectory={work / "runs/live"}')
     config.write_text(source)
     p = run('live-usage', str(config)); assert p.returncode == 0, p.stderr
     usage = json.loads(p.stdout); validate(usage)
+    assert usage['providerLimits']['nano']['maxSpendUsd'] == 0.5
+    assert usage['providerLimits']['jev']['maxCredits'] == 1
     assert usage['dispatchReservations'] == 0 and usage['estimatedUsd'] == 0 and usage['billedUsd'] is None
     ledger = work / 'runs/live/usage.jsonl'
     assert ledger.stat().st_mode & 0o777 == 0o600

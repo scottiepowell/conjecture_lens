@@ -30,7 +30,7 @@ final class LivePipeline {
         config.requireReady(today);
         // Reject noncanonical objects even from an internal caller.
         if (!fixture(fixture.id(), representation).equals(fixture)) throw new Failure(Failure.Code.INVALID_FIXTURE);
-        ledger.ensureRoom(3, config.jevAllowance().add(config.nanoAllowance()).add(config.decimal("nanoCountUsdPerCall")));
+        ledger.ensureRouteRoom();
         String source = representation.equals("prose") ? fixture.prose() : fixture.json();
         var metadata = object("condition", "jev-routed-exploratory", "fixtureId", fixture.id(),
             "fixtureSha256", fixture.hash(), "representation", representation, "promptVersion", "route-1",

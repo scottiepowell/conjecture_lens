@@ -41,7 +41,7 @@ public final class Main {
                 var fixture = LivePipeline.fixture(args[2], args[3]);
                 LiveKeys keys = LiveKeys.read(config);
                 try (var ledger = LiveLedger.open(Path.of(config.get("ledgerDirectory")), config)) {
-                    ledger.ensureRoom(3, config.jevAllowance().add(config.nanoAllowance()).add(config.decimal("nanoCountUsdPerCall")));
+                    ledger.ensureRouteRoom();
                     try (var transport = new ProviderTransport.Https(config.integer("timeoutSeconds"))) {
                         out.println(Json.encode(new LivePipeline(config, keys, transport, ledger).run(fixture, args[3], today)));
                     }

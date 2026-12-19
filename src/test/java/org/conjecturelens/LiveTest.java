@@ -32,6 +32,7 @@ class LiveTest {
         fields.putAll(Map.of("liveEnabled", "true", "fixturesApproved", "true", "ratesConfirmed", "true",
             "maxSpendUsd", "1", "maxCalls", "30", "jevInputUsdPerMillion", "3", "jevCreditUsd", "0.02",
             "nanoInputUsdPerMillion", "1", "nanoOutputUsdPerMillion", "2", "nanoCountUsdPerCall", "0"));
+        fields.putAll(Map.of("nanoMaxSpendUsd", "1", "jevMaxCalls", "10", "jevMaxInputTokens", "1000000", "jevMaxCredits", "10"));
         fields.put("ledgerDirectory", directory().toString());
         for (var entry : Map.of("nanoKeyFile", NANO_KEY, "jevKeyFile", JEV_KEY).entrySet()) {
             Path key = temp.resolve(entry.getKey()); Files.writeString(key, entry.getValue());
@@ -228,6 +229,76 @@ class LiveTest {
         Files.setPosixFilePermissions(key, PosixFilePermissions.fromString("rw-------"));
         Path link = temp.resolve("link"); Files.createSymbolicLink(link, key); fields.put("nanoKeyFile", link.toString());
         fails(Failure.Code.CREDENTIALS, () -> LiveKeys.read(config()));
+    }
+    @Test void emptyExistingJournalCannotResetBudget() throws Exception {
+        try (var ledger = LiveLedger.open(directory(), config())) { ledger.reserve("jev", config().jevAllowance(), Map.of()); }
+        Files.writeString(journal(), "");
+        fails(Failure.Code.HALTED, () -> LiveLedger.open(directory(), config()));
+        assertEquals(0, Files.size(journal()));
+    }
+    @Test void nanoCapIsIndependentOfCombinedBudgetAndIncludesCounting() throws Exception {
+        fields.put("maxSpendUsd", "10"); fields.put("nanoMaxSpendUsd", "0.50");
+        try (var ledger = LiveLedger.open(directory(), config())) {
+            var usage = Fixtures.object("inputTokens", 100, "outputTokens", 0, "cachedInputTokens", 0, "chargedTokens", 0, "chargedCredits", 0);
+            String id = ledger.reserve("nano-count", new BigDecimal("0.49"), Map.of());
+            ledger.settle(id, new BigDecimal("0.49"), usage, Map.of());
+            id = ledger.reserve("nano", new BigDecimal("0.01"), Map.of());
+            ledger.settle(id, new BigDecimal("0.01"), usage, Map.of());
+            fails(Failure.Code.SPEND_CAP, () -> ledger.reserve("nano", new BigDecimal("0.000001"), Map.of()));
+        }
+        try (var ledger = LiveLedger.open(directory(), config())) {
+            fails(Failure.Code.SPEND_CAP, ledger::ensureRouteRoom);
+            JsonObject report = parse(Json.encode(ledger.report()));
+            assertEquals(0, number(obj(obj(report, "providerLimits"), "nano"), "remainingUsd").signum());
+        }
+    }
+    @Test void oneDecisionLimitHoldsEvenWhenTokenWalletPays() throws Exception {
+        fields.put("jevMaxCalls", "1"); fields.put("jevMaxCredits", "1"); fields.put("jevMaxInputTokens", "32000");
+        Scripted s = new Scripted(); s.jevResponse = jev("review", "0.1", false); run(s);
+        fails(Failure.Code.CALL_CAP, () -> run(s)); assertEquals(1, s.endpoints.size());
+    }
+    @Test void creditCapSurvivesRestartAndStopsBeforeNetwork() throws Exception {
+        fields.put("jevMaxCredits", "1");
+        Scripted s = new Scripted(); s.jevResponse = jev("review", "0.1", true); run(s);
+        fails(Failure.Code.SPEND_CAP, () -> run(s)); assertEquals(1, s.endpoints.size());
+        try (var ledger = LiveLedger.open(directory(), config())) {
+            JsonObject jev = obj(obj(parse(Json.encode(ledger.report())), "providerLimits"), "jev");
+            assertEquals(1, count(jev, "chargedCredits")); assertEquals(0, count(jev, "remainingCredits"));
+        }
+    }
+    @Test void inputCapReservesFullContextAndUnusedCreditsAreReleased() throws Exception {
+        fields.put("jevMaxInputTokens", "32502"); fields.put("jevMaxCredits", "1");
+        Scripted s = new Scripted(); s.jevResponse = jev("review", "0.1", false); run(s);
+        fails(Failure.Code.SPEND_CAP, () -> run(s)); assertEquals(1, s.endpoints.size());
+        try (var ledger = LiveLedger.open(directory(), config())) {
+            JsonObject jev = obj(obj(parse(Json.encode(ledger.report())), "providerLimits"), "jev");
+            assertEquals(31999, count(jev, "remainingInputTokens")); assertEquals(1, count(jev, "remainingCredits"));
+        }
+    }
+    @Test void exactInputAllowanceAndCreditWalletBoundary() throws Exception {
+        fields.put("jevMaxInputTokens", "32503"); fields.put("jevMaxCredits", "1");
+        Scripted s = new Scripted(); s.jevResponse = jev("review", "0.1", false); run(s);
+        run(s); assertEquals(2, s.endpoints.size());
+    }
+    @Test void pendingJevHoldsBothWalletOutcomes() throws Exception {
+        fields.put("jevMaxInputTokens", "32000"); fields.put("jevMaxCredits", "1");
+        Scripted s = new Scripted(); s.failAt = Endpoint.JEV;
+        fails(Failure.Code.PROVIDER_IO, () -> run(s));
+        try (var ledger = LiveLedger.open(directory(), config())) {
+            JsonObject jev = obj(obj(parse(Json.encode(ledger.report())), "providerLimits"), "jev");
+            assertEquals(32000, count(jev, "unknownHeldInputTokens"));
+            assertEquals(1, count(jev, "unknownHeldCredits"));
+            assertEquals(0, count(jev, "remainingCredits"));
+        }
+    }
+    @Test void optionalCombinedCapDerivesFromProviderLimits() {
+        fields.put("maxSpendUsd", "UNSET");
+        config().requireReady(TODAY);
+        assertEquals(0, config().combinedCap().compareTo(new BigDecimal("4.2")));
+    }
+    @Test void zeroCreditAllowancePreventsUncontrolledFallback() throws Exception {
+        fields.put("jevMaxCredits", "0"); Scripted s = new Scripted();
+        fails(Failure.Code.SPEND_CAP, () -> run(s)); assertTrue(s.endpoints.isEmpty());
     }
     @Test void reusedProviderKeyAndUnsafeLedgerDirectoryAreRejected() throws Exception {
         fields.put("nanoKeyFile", fields.get("jevKeyFile"));
