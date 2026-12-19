@@ -26,6 +26,7 @@ public final class Main {
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
+                out.println("paired-live-carry CONFIG SCOPE.properties MANIFEST.json --authorize-live (linked cumulative scope)");
                 return 0;
             }
             if (args.length == 4 && args[0].equals("paired-live") && args[3].equals("--authorize-live")) {
@@ -36,6 +37,24 @@ public final class Main {
                      var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                     var result = PairedLiveRunner.run(cases, config, keys, transport, ledger,
                         new JevPilotScope(2, 1000, 2), today);
+                    out.println(Json.encode(result));
+                }
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("paired-live-carry") && args[4].equals("--authorize-live")) {
+                LiveConfig config = LiveConfig.read(Path.of(args[1]));
+                var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC); config.requireReady(today);
+                CarryForwardBudget.Plan plan = CarryForwardBudget.readPlan(Path.of(args[2]));
+                CarryForwardBudget.Snapshot prior = CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd());
+                var cases = PairedLiveRunner.readCases(Path.of(args[3])); LiveKeys keys = LiveKeys.read(config);
+                Path jevPath = plan.scopeLedger().resolveSibling("jev.jsonl");
+                JevPilotScope.Limits jevLimits = JevPilotScope.readLimits(jevPath);
+                int jevCalls = jevLimits == null ? 2 : jevLimits.maxDecisions();
+                int jevCredits = jevLimits == null ? 2 : jevLimits.maxCredits();
+                try (var ledger = CarryForwardBudget.open(plan.scopeLedger(), prior, plan.allowanceUsd(), plan.maxNewCalls());
+                     var jevScope = JevPilotScope.open(jevPath, jevCalls, jevCredits);
+                     var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
+                    var result = PairedLiveRunner.run(cases, config, keys, transport, ledger, jevScope, today);
                     out.println(Json.encode(result));
                 }
                 return 0;

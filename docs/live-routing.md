@@ -265,3 +265,24 @@ reliable forecast for a larger corpus.
 Public pricing reference: [GPT-5.4 Nano](https://developers.openai.com/api/docs/models/gpt-5.4-nano),
 checked December 19, 2026. Estimates use uncached standard input pricing
 conservatively; actual invoices or account-specific adjustments may differ.
+
+## Task 0018: paired-runner recovery
+
+The paired live CLI now has an explicit `paired-live-carry CONFIG SCOPE.properties
+MANIFEST.json --authorize-live` path. It verifies the immutable prior journals,
+opens the cumulative Nano carry-forward ledger, and keeps a durable file lock and
+pre-dispatch reservation for every Nano request. The ninth request is refused by
+the same scope; historical journals are never rewritten.
+
+Jev decisions use the documented ID-keyed `questions` object and ID-keyed
+`answers` object. A response must contain exactly the supplied IDs, `choice`
+answers of an allowed label, and `type: choice`. Jev reservations are durable and
+locked separately, and provider-reported input tokens and credits are recorded
+even when labels are invalid; invalid labels block the assisted arm without a
+fallback or retry. The former local 1,000-token check is not a provider-side
+pre-dispatch guarantee and is reported as unenforced.
+
+Validated Jev labels are passed to Nano as a clearly delimited data block in the
+Responses `input` string. No unrecognized top-level `stagingLabels` field is
+sent, and reviewer keys remain outside both payloads. The recovery tests use
+fake transports only; `liveEnabled` remains disabled and Task 0019 is not run.

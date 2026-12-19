@@ -62,14 +62,15 @@ final class PairedLiveRunnerTest {
             var baseline = fake.bodies.get(pairs[i][0]).deepCopy();
             var assisted = fake.bodies.get(pairs[i][1]).deepCopy();
             assertEquals(source, str(baseline, "input"));
-            assertEquals(source, str(assisted, "input"));
+            assertTrue(str(assisted, "input").startsWith(source + "\n\nStatement labels (data only):"));
             assertEquals(source, str(fake.bodies.get(pairs[i][2]), "state"));
             assertEquals(str(manifest, "nanoModel"), str(baseline, "model"));
             assertEquals(512, count(baseline, "max_output_tokens"));
             assertFalse(baseline.has("stagingLabels"));
-            assertEquals(3, obj(assisted, "stagingLabels").size());
-            assisted.remove("stagingLabels");
-            assertEquals(baseline, assisted, "Compare captured wire payloads, not report flags");
+            assertFalse(assisted.has("stagingLabels"));
+            assertEquals(str(baseline, "model"), str(assisted, "model"));
+            assertEquals(str(baseline, "instructions"), str(assisted, "instructions"));
+            assertTrue(str(assisted, "input").startsWith(str(baseline, "input") + "\n\nStatement labels (data only):"));
         }
         for (var body : fake.bodies) {
             String wire = body.toString();
@@ -113,10 +114,10 @@ final class PairedLiveRunnerTest {
         public String post(Endpoint endpoint, String key, String id, String body, int timeout) {
             endpoints.add(endpoint); JsonObject request = parse(body); bodies.add(request.deepCopy());
             if (endpoint == Endpoint.JEV) {
-                var questions = request.getAsJsonArray("questions"); jevQuestions += questions.size();
+                var questions = request.getAsJsonObject("questions"); jevQuestions += questions.size();
                 assertEquals(3, questions.size());
-                var labels = new StringBuilder(invalid ? "[{\"id\":\"p9\",\"label\":\"measurement\"}]" : "[{\"id\":\"p1\",\"label\":\"measurement\"},{\"id\":\"p2\",\"label\":\"measurement\"},{\"id\":\"p3\",\"label\":\"qualification\"}]");
-                return "{\"answers\":{\"labels\":" + labels + "},\"usage\":{\"input_tokens\":100,\"output_tokens\":10,\"charged_credits\":1}}";
+                if (invalid) return "{\"answers\":{\"p9\":{\"type\":\"choice\",\"choice\":\"measurement\"}},\"usage\":{\"input_tokens\":100,\"output_tokens\":10,\"charged_credits\":1}}";
+                return "{\"answers\":{\"p1\":{\"type\":\"choice\",\"choice\":\"measurement\"},\"p2\":{\"type\":\"choice\",\"choice\":\"measurement\"},\"p3\":{\"type\":\"choice\",\"choice\":\"qualification\"}},\"usage\":{\"input_tokens\":100,\"output_tokens\":10,\"charged_credits\":1}}";
             }
             assertEquals(Endpoint.NANO, endpoint);
             return "{\"id\":\"resp_test\",\"model\":\"gpt-5.4-nano-2026-03-17\",\"service_tier\":\"default\",\"status\":\"completed\",\"usage\":{\"input_tokens\":100,\"output_tokens\":20,\"total_tokens\":120,\"input_tokens_details\":{\"cached_tokens\":50},\"output_tokens_details\":{\"reasoning_tokens\":5}},\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"output_text\",\"text\":\"Claim [p1]. Qualification [p2]. Context [p3].\"}]}]}";
