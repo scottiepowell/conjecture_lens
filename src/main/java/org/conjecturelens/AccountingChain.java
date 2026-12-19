@@ -45,6 +45,43 @@ final class AccountingChain {
             "nestedSettledUsd", nestedSettled, "totalSettledUsd", total, "remainingUsd", ceiling.subtract(total),
             "nestedDispatches", dispatches, "holds", 0, "countedOnce", true);
     }
+    static CarryForwardBudget.Snapshot verifyNested(Path first, String firstFingerprint, Path second, String secondFingerprint,
+            Path nested, String nestedFingerprint, BigDecimal ceiling) throws IOException {
+        var prior = CarryForwardBudget.verifyPrior(List.of(first, second), List.of(firstFingerprint, secondFingerprint), ceiling);
+        LiveKeys.noSymlinks(nested);
+        if (!Files.isRegularFile(nested) || !Files.getPosixFilePermissions(nested).equals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")))
+            throw new Failure(Failure.Code.IO_ERROR);
+        List<String> lines = Files.readAllLines(nested); if (lines.isEmpty()) throw new Failure(Failure.Code.HALTED);
+        JsonObject header = parse(lines.getFirst());
+        if (!"header".equals(str(header, "event")) || count(header, "schemaVersion") != 1
+            || !nestedFingerprint.equals(str(header, "scopeFingerprint"))
+            || number(header, "priorSettledUsd").compareTo(prior.settledUsd()) != 0
+            || number(header, "priorHeldUsd").signum() != 0
+            || number(header, "cumulativeCapUsd").compareTo(ceiling) != 0) throw new Failure(Failure.Code.HALTED);
+        JsonArray links = header.getAsJsonArray("priorJournals"); if (links == null || links.size() != 2) throw new Failure(Failure.Code.HALTED);
+        if (!linkMatches(links.get(0).getAsJsonObject(), first, firstFingerprint)
+            || !linkMatches(links.get(1).getAsJsonObject(), second, secondFingerprint)) throw new Failure(Failure.Code.HALTED);
+        var ids = new HashSet<String>(); String pending = null; int sequence = 0, dispatches = 0; BigDecimal nestedSettled = BigDecimal.ZERO;
+        for (int i = 1; i < lines.size(); i++) {
+            JsonObject event = parse(lines.get(i)); String kind = str(event, "event");
+            if ("reserve".equals(kind)) {
+                if (pending != null || count(event, "sequence") != sequence + 1 || !"nano".equals(str(event, "provider"))
+                    || !ids.add(str(event, "id"))) throw new Failure(Failure.Code.HALTED);
+                pending = str(event, "id"); sequence++; dispatches++;
+            } else if ("settle".equals(kind)) {
+                if (pending == null || !pending.equals(str(event, "id"))) throw new Failure(Failure.Code.HALTED);
+                BigDecimal cost = number(event, "estimatedUsd"); if (cost.signum() < 0 || !event.has("usage") || !event.has("result")) throw new Failure(Failure.Code.HALTED);
+                nestedSettled = nestedSettled.add(cost); pending = null;
+            } else throw new Failure(Failure.Code.HALTED);
+        }
+        if (pending != null) throw new Failure(Failure.Code.HALTED);
+        var records = new java.util.ArrayList<CarryForwardBudget.Prior>(prior.journals());
+        records.add(new CarryForwardBudget.Prior(nested.toAbsolutePath().normalize().toString(), nestedFingerprint, nestedSettled, BigDecimal.ZERO, dispatches));
+        BigDecimal total = prior.settledUsd().add(nestedSettled);
+        if (total.compareTo(ceiling) > 0) throw new Failure(Failure.Code.HALTED);
+        return new CarryForwardBudget.Snapshot(List.copyOf(records), total, BigDecimal.ZERO,
+            prior.dispatches() + dispatches, ceiling);
+    }
     private static boolean linkMatches(JsonObject link, Path expected, String fingerprint) {
         return str(link, "path").equals(expected.toAbsolutePath().normalize().toString())
             && str(link, "configSha256").equals(fingerprint);

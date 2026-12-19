@@ -45,7 +45,10 @@ public final class Main {
                 LiveConfig config = LiveConfig.read(Path.of(args[1]));
                 var today = java.time.LocalDate.now(java.time.ZoneOffset.UTC); config.requireReady(today);
                 CarryForwardBudget.Plan plan = CarryForwardBudget.readPlan(Path.of(args[2]));
-                CarryForwardBudget.Snapshot prior = CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd());
+                CarryForwardBudget.Snapshot prior = plan.nestedJournal() == null
+                    ? CarryForwardBudget.verifyPrior(plan.priorJournals(), plan.fingerprints(), plan.ceilingUsd())
+                    : AccountingChain.verifyNested(plan.priorJournals().get(0), plan.fingerprints().get(0),
+                        plan.priorJournals().get(1), plan.fingerprints().get(1), plan.nestedJournal(), plan.nestedFingerprint(), plan.ceilingUsd());
                 var cases = PairedLiveRunner.readCases(Path.of(args[3])); LiveKeys keys = LiveKeys.read(config);
                 Path jevPath = plan.scopeLedger().resolveSibling("jev.jsonl");
                 JevPilotScope.Limits jevLimits = JevPilotScope.readLimits(jevPath);

@@ -103,6 +103,28 @@ class CarryForwardBudgetTest {
         fails(Failure.Code.HALTED, () -> CarryForwardBudget.open(dir, snapshot, ALLOWANCE, 8));
     }
 
+    @Test void nestedTask0013ChainIsCountedOnceAndRejectsMissingLink() throws Exception {
+        var snapshot = prior();
+        Path nested = temp.resolve("nested.jsonl");
+        String nestedFp = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+        var links = List.of(Map.of("path", snapshot.journals().get(0).path(), "configSha256", snapshot.journals().get(0).fingerprint(), "settledUsd", snapshot.journals().get(0).settledUsd(), "heldUsd", BigDecimal.ZERO, "dispatches", snapshot.journals().get(0).dispatches()),
+            Map.of("path", snapshot.journals().get(1).path(), "configSha256", snapshot.journals().get(1).fingerprint(), "settledUsd", snapshot.journals().get(1).settledUsd(), "heldUsd", BigDecimal.ZERO, "dispatches", snapshot.journals().get(1).dispatches()));
+        String header = Json.encode(Fixtures.object("event", "header", "schemaVersion", 1, "scopeFingerprint", nestedFp,
+            "cumulativeCapUsd", CEILING, "priorSettledUsd", snapshot.settledUsd(), "priorHeldUsd", 0,
+            "priorJournals", links));
+        String reserve = Json.encode(Fixtures.object("event", "reserve", "id", "nested-1", "sequence", 1, "provider", "nano", "allowanceUsd", ALLOWANCE));
+        String settle = Json.encode(Fixtures.object("event", "settle", "id", "nested-1", "estimatedUsd", new BigDecimal("0.00273780"), "usage", USAGE, "result", RESULT));
+        Files.writeString(nested, header + "\n" + reserve + "\n" + settle + "\n");
+        Files.setPosixFilePermissions(nested, PosixFilePermissions.fromString("rw-------"));
+        var combined = AccountingChain.verifyNested(Path.of(snapshot.journals().get(0).path()), snapshot.journals().get(0).fingerprint(),
+            Path.of(snapshot.journals().get(1).path()), snapshot.journals().get(1).fingerprint(), nested, nestedFp, CEILING);
+        assertEquals(new BigDecimal("0.00356060"), combined.settledUsd());
+        assertEquals(new BigDecimal("0.49643940"), combined.remainingUsd());
+        Files.writeString(nested, header.replace(snapshot.journals().get(1).path(), snapshot.journals().get(0).path()) + "\n" + reserve + "\n" + settle + "\n");
+        assertThrows(Failure.class, () -> AccountingChain.verifyNested(Path.of(snapshot.journals().get(0).path()), snapshot.journals().get(0).fingerprint(),
+            Path.of(snapshot.journals().get(1).path()), snapshot.journals().get(1).fingerprint(), nested, nestedFp, CEILING));
+    }
+
     @Test void realCliCarryPathUsesSharedScopeAndKeepsPriorJournalsUntouched() throws Exception {
         var snapshot = prior();
         LiveTest h = new LiveTest(); h.temp = temp; h.setup();
