@@ -75,6 +75,113 @@ final class CitationGroundingTest {
         assertTrue((Boolean) audit.get("valid"));
     }
 
+    @Test void sameLineTrailingCitationsAttachToTheImmediatelyPrecedingClaims() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Claim one.\"},{\"id\":\"p2\",\"text\":\"Claim two.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("Claim one. [p1] Claim two. [p2]");
+        assertEquals(List.of("Claim one [p1].", "Claim two [p2]."),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::claim).toList());
+        assertEquals(List.of(List.of("p1"), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", "Claim one. [p1] Claim two. [p2]");
+        assertEquals(List.of(), audit.get("uncitedClaims"));
+        assertTrue((Boolean) audit.get("valid"));
+    }
+
+    @Test void sameLineCitationCannotAlsoSatisfyTheFollowingClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Claim one.\"},{\"id\":\"p2\",\"text\":\"Claim two.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "Claim one. [p1] Claim two.");
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void sameLineTrailingCitationGroupStaysWithThePrecedingClaim() {
+        var attachments = CitationGrounding.claimAttachments("Claim one. [p1] [p2] Claim two.");
+        assertEquals(List.of(List.of("p1", "p2")),
+            attachments.stream().filter(a -> !a.ids().isEmpty()).map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertEquals(List.of("Claim two."), attachments.stream().filter(a -> a.ids().isEmpty())
+            .map(CitationGrounding.ClaimAttachment::claim).toList());
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "Claim one. [p1] [p2] Claim two.");
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void groupedTrailingCitationsSupportAdjacentBracketsAndFollowingClaim() {
+        var attachments = CitationGrounding.claimAttachments("Claim one. [p1][p2] Claim two. [p3]");
+        assertEquals(List.of(List.of("p1", "p2"), List.of("p3")),
+            attachments.stream().filter(a -> !a.ids().isEmpty()).map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertEquals(List.of("Claim one [p1][p2].", "Claim two [p3]."),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::claim).toList());
+    }
+
+    @Test void citationGroupDoesNotCrossCrLfOrVerticalWhitespace() {
+        for (String boundary : List.of("\r\n", String.valueOf((char) 0x0B), "\f")) {
+            var attachments = CitationGrounding.claimAttachments("Claim one. [p1]" + boundary + "[p2] Claim two.");
+            assertEquals(List.of("p1"), attachments.get(0).ids(), boundary.codePoints().boxed().toList().toString());
+            assertFalse(attachments.get(1).ids().contains("p1"));
+            assertFalse(attachments.get(0).ids().contains("p2"));
+        }
+    }
+
+    @Test void lineBreakCitationDoesNotContinueThePreviousGroupOrCiteTheNextClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        for (String boundary : List.of("\n", "\r\n", String.valueOf((char) 0x0B), "\f")) {
+            String response = "Claim one. [p1]" + boundary + "[p2] Claim two.";
+            var attachments = CitationGrounding.claimAttachments(response);
+            assertEquals(List.of(List.of("p1"), List.of()),
+                attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList(),
+                boundary.codePoints().boxed().toList().toString());
+            var audit = CitationGrounding.audit(source, "json", response);
+            assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+            assertFalse((Boolean) audit.get("valid"));
+        }
+    }
+
+    @Test void anUnrelatedLeadingCitationStillRemainsAnIntentionalContext() {
+        var attachments = CitationGrounding.claimAttachments("[p2] Claim two.");
+        assertEquals(List.of(List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+    }
+
+    @Test void intermediateLineBreakContinuationIsNotAssignedToTheNextClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"},{\"id\":\"p3\",\"text\":\"Third fact.\"}]}";
+        String response = "Claim one. [p1]\n[p2] Claim two. Claim three. [p3]";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of("p1"), List.of(), List.of("p3")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void aLineBreakAfterOneClaimDoesNotSuppressTheNextClaimsOwnCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        String response = "Claim one. [p1]\nClaim two. [p2]";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of("p1"), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"));
+    }
+
+    @Test void explicitBulletMarkerPreservesLeadingCitationOnDistinctBullet() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        for (String marker : List.of("-", "*", "•")) {
+            String response = marker + " Claim one [p1].\n" + marker + " [p2] Claim two.";
+            var attachments = CitationGrounding.claimAttachments(response);
+            assertEquals(List.of(List.of("p1"), List.of("p2")),
+                attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList(), marker);
+            assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"), marker);
+        }
+    }
+
+    @Test void plainWrappedContinuationStillSuppressesTheAmbiguousLeadingCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"},{\"id\":\"p3\",\"text\":\"Third fact.\"}]}";
+        String response = "Claim one. [p1]\n[p2] Claim two. Claim three. [p3]";
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");

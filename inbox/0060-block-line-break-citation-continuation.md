@@ -1,0 +1,5 @@
+# Task 0060 — Block line-break citation continuation
+
+Date: 2026-12-20
+
+Continue the offline citation checker follow-up on existing draft PR #24, current reviewed head `99e7955f2b03c75bc3e3b60e1d2db6aff9631e5c`. Reproduce and fix the line-boundary false pass: `Claim one. [p1]\\n[p2] Claim two.` The current check prevents p2 from moving backward but still gives it to claim two. If a citation group is interrupted by a physical line break, treat that ambiguous continuation conservatively: claim one has only p1, claim two remains uncited unless it has its own unambiguous citation. Assert exact mappings and public audit validity, with LF, CRLF, vertical tab and form feed; preserve valid same-line groups and existing intentional citation contexts. If the contract is ambiguous or a fix would break established behavior, report the conflict rather than silently broadening the parser. Keep NOAA U.S. segmentation out of scope. Run offline Java 21 clean verify and replay exact 0056 plus 0044/0048 controls. Record the result and exact head through the existing inbox/outbox workflow; leave PR #24 draft, no merge, no provider calls, spending, ledger or live config changes.

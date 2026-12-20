@@ -74,8 +74,8 @@ final class CitationGrounding {
         }
         var uncited = new ArrayList<String>();
         if (source.idsSupplied()) {
-            for (String claim : claims(response == null ? "" : response))
-                if (!CITATION.matcher(claim).find()) uncited.add(claim);
+            for (ClaimAttachment claim : claimAttachments(response == null ? "" : response))
+                if (claim.ids().isEmpty()) uncited.add(claim.claim());
         }
         var valid = new LinkedHashSet<>(cited);
         return object("idsSupplied", source.idsSupplied(), "requestIds", source.ids(),
@@ -89,18 +89,53 @@ final class CitationGrounding {
 
     private static List<String> claims(String response) {
         var result = new ArrayList<String>();
-        // A model may put the citation after the sentence terminator ("claim. [p1]").
-        // Move only that end-of-line citation before the terminator so it remains part
-        // of the same claim. The line/paragraph boundary is retained, preventing bleed.
+        // A model may put a citation after a sentence terminator ("claim. [p1]")
+        // even when another sentence follows on the same line. Move only a citation
+        // separated by horizontal whitespace before the terminator. Because \h is
+        // horizontal whitespace, line and paragraph boundaries remain hard stops.
         String normalized = response.replaceAll(
-            "(?m)([.!?])\\h+(\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])(?=\\h*(?:\\r?$|[-*•]))",
+            "([.!?])\\h+((?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])(?:\\h*\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])*)",
             " $2$1");
-        for (String part : normalized.split("(?<=[.!?])\\s+|\\R+")) {
-            String claim = part.trim();
-            if (claim.isEmpty() || claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) continue;
+        var separators = Pattern.compile("(?<=[.!?])\\h+|\\R+").matcher(normalized);
+        int start = 0; boolean previousHadCitation = false; boolean previousSeparatorWasLineBreak = false;
+        while (separators.find()) {
+            String claim = claimText(normalized.substring(start, separators.start()),
+                previousHadCitation && previousSeparatorWasLineBreak);
+            if (!claim.isEmpty() && !claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) {
+                result.add(claim);
+                previousHadCitation = CITATION.matcher(claim).find();
+            }
+            previousSeparatorWasLineBreak = separators.group().matches("\\R+");
+            start = separators.end();
+        }
+        String claim = claimText(normalized.substring(start), previousHadCitation && previousSeparatorWasLineBreak);
+        if (!claim.isEmpty() && !claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) {
             result.add(claim);
         }
         return result;
+    }
+
+    private static String claimText(String raw, boolean suppressLeadingContinuation) {
+        String claim = raw.trim();
+        // An explicit bullet plus horizontal whitespace starts a distinct list item;
+        // its leading citation is intentional. Plain wrapped lines remain conservative.
+        if (suppressLeadingContinuation && !claim.matches("^[-*•]\\h+.*")) {
+            claim = claim.replaceFirst("^((?:[-*•]\\h*)?)(?:(?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])\\h*)+", "$1").trim();
+        }
+        return claim;
+    }
+
+    record ClaimAttachment(String claim, List<String> ids) {}
+
+    static List<ClaimAttachment> claimAttachments(String response) {
+        var result = new ArrayList<ClaimAttachment>();
+        for (String claim : claims(response)) {
+            var ids = new ArrayList<String>();
+            var matcher = CITATION.matcher(claim);
+            while (matcher.find()) ids.add(matcher.group(1));
+            result.add(new ClaimAttachment(claim, List.copyOf(ids)));
+        }
+        return List.copyOf(result);
     }
 
     static Map<String, Object> canonicalViews(String labeledJson) {
