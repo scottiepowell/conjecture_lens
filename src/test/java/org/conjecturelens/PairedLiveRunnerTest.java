@@ -3,6 +3,8 @@ package org.conjecturelens;
 import static org.junit.jupiter.api.Assertions.*;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -92,6 +94,53 @@ final class PairedLiveRunnerTest {
             assertEquals("blocked", obj(second, "assisted").get("status").getAsString());
             assertEquals(List.of(Endpoint.NANO, Endpoint.JEV, Endpoint.JEV, Endpoint.NANO), fake.endpoints);
         }
+    }
+
+    @Test void packagedMockLabelsSeparatesUnresolvedJevHoldFromNanoCarry() throws Exception {
+        Path temp = Files.createTempDirectory("task0043-separation-");
+        Path nanoOne = nanoHistory(temp.resolve("nano-one.jsonl"), "a", new BigDecimal("0.00019800"));
+        Path nanoTwo = nanoHistory(temp.resolve("nano-two.jsonl"), "b", new BigDecimal("0.00062480"));
+        Path jevHold = temp.resolve("jev-hold.jsonl");
+        Files.writeString(jevHold, Json.encode(Fixtures.object("event", "header", "schemaVersion", 1, "configSha256", "c".repeat(64))) + "\n"
+            + Json.encode(Fixtures.object("event", "reserve", "id", "jev-old", "sequence", 1, "provider", "jev", "allowanceUsd", 0)) + "\n");
+        Files.setPosixFilePermissions(jevHold, PosixFilePermissions.fromString("rw-------"));
+        byte[] jevBefore = Files.readAllBytes(jevHold);
+        var separated = CarryForwardBudget.verifyPrior(List.of(nanoOne, jevHold), List.of("a".repeat(64), "c".repeat(64)), new BigDecimal("0.50"));
+        assertEquals(new BigDecimal("0.00019800"), separated.settledUsd());
+        assertEquals(1, separated.dispatches());
+        assertEquals(BigDecimal.ZERO, separated.heldUsd());
+
+        LiveConfig config = config(temp);
+        Path configPath = temp.resolve("live.properties");
+        StringBuilder configText = new StringBuilder();
+        for (var e : config.fields.entrySet()) configText.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        Files.writeString(configPath, configText, StandardCharsets.UTF_8);
+        Files.setPosixFilePermissions(configPath, PosixFilePermissions.fromString("rw-------"));
+        Path plan = temp.resolve("scope.properties");
+        Files.writeString(plan, "priorJournal1=" + nanoOne + "\npriorFingerprint1=" + "a".repeat(64)
+            + "\npriorJournal2=" + nanoTwo + "\npriorFingerprint2=" + "b".repeat(64)
+            + "\nscopeLedger=" + temp.resolve("nano-scope") + "\ncumulativeCapUsd=0.50\nnanoAllowanceUsd=0.00290\nmaxNewCalls=4\n");
+        Files.setPosixFilePermissions(plan, PosixFilePermissions.fromString("rw-------"));
+        byte[] oneBefore = Files.readAllBytes(nanoOne), twoBefore = Files.readAllBytes(nanoTwo);
+        var fake = new Fake(); var out = new java.io.ByteArrayOutputStream(); var err = new java.io.ByteArrayOutputStream();
+        int code = Main.run(new String[]{"paired-mock-labels", configPath.toString(), plan.toString(), "fixtures/task0017/manifest.json", "fixtures/task0021/mock-labels.json", "--authorize-live"},
+            new java.io.PrintStream(out), new java.io.PrintStream(err), fake);
+        assertEquals(0, code, err.toString());
+        assertEquals(4, fake.endpoints.size()); assertTrue(fake.endpoints.stream().allMatch(e -> e == Endpoint.NANO));
+        assertEquals("mock-label-pilot", parse(out.toString()).get("status").getAsString());
+        assertArrayEquals(oneBefore, Files.readAllBytes(nanoOne)); assertArrayEquals(twoBefore, Files.readAllBytes(nanoTwo));
+        assertArrayEquals(jevBefore, Files.readAllBytes(jevHold));
+    }
+
+    private static Path nanoHistory(Path path, String fingerprintPrefix, BigDecimal cost) throws Exception {
+        String fp = fingerprintPrefix.repeat(64);
+        Map<String,Object> usage = Fixtures.object("inputTokens", 100, "outputTokens", 20);
+        Map<String,Object> result = Fixtures.object("status", "completed");
+        String id = "nano-" + fingerprintPrefix;
+        Files.writeString(path, Json.encode(Fixtures.object("event", "header", "schemaVersion", 1, "configSha256", fp)) + "\n"
+            + Json.encode(Fixtures.object("event", "reserve", "id", id, "sequence", 1, "provider", "nano", "allowanceUsd", new BigDecimal("0.00290"))) + "\n"
+            + Json.encode(Fixtures.object("event", "settle", "id", id, "estimatedUsd", cost, "usage", usage, "result", result)) + "\n");
+        Files.setPosixFilePermissions(path, PosixFilePermissions.fromString("rw-------")); return path;
     }
 
     @Test void mockLabelsRunUsesNanoOnlyAndRejectsUnknownIds() throws Exception {

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -151,17 +152,23 @@ final class AccountingChain {
             var prior = CarryForwardBudget.verifyPrior(List.of(path), List.of(fingerprint), ceiling).journals().getFirst();
             records.add(prior); totals.put(path, prior.settledUsd()); visiting.remove(path); return prior.settledUsd();
         }
-        String pending = null; int sequence = 0; BigDecimal own = BigDecimal.ZERO; int ownDispatches = 0;
+        Map<String, String> pending = new HashMap<>(); int sequence = 0; BigDecimal own = BigDecimal.ZERO; int ownDispatches = 0;
         for (int i = 1; i < lines.size(); i++) {
             JsonObject event = parse(lines.get(i)); String kind = str(event, "event");
             if ("reserve".equals(kind)) {
-                String id = str(event, "id"); if (pending != null || count(event, "sequence") != ++sequence || !"nano".equals(str(event, "provider")) || !ids.add(id)) throw new Failure(Failure.Code.HALTED); pending = id; ownDispatches++;
+                String id = str(event, "id"), provider = str(event, "provider");
+                if (count(event, "sequence") != ++sequence || !List.of("nano", "nano-count", "jev").contains(provider) || !ids.add(id)) throw new Failure(Failure.Code.HALTED);
+                pending.put(id, provider); if ("nano".equals(provider) || "nano-count".equals(provider)) ownDispatches++;
             } else if ("settle".equals(kind)) {
-                if (pending == null || !pending.equals(str(event, "id")) || number(event, "estimatedUsd").signum() < 0 || !event.has("usage") || !event.has("result")) throw new Failure(Failure.Code.HALTED);
-                own = own.add(number(event, "estimatedUsd")); pending = null;
+                String id = str(event, "id"), provider = pending.remove(id);
+                if (provider == null) throw new Failure(Failure.Code.HALTED);
+                if ("nano".equals(provider) || "nano-count".equals(provider)) {
+                    if (number(event, "estimatedUsd").signum() < 0 || !event.has("usage") || !event.has("result")) throw new Failure(Failure.Code.HALTED);
+                    own = own.add(number(event, "estimatedUsd"));
+                }
             } else throw new Failure(Failure.Code.HALTED);
         }
-        if (pending != null) throw new Failure(Failure.Code.HALTED);
+        for (var entry : pending.entrySet()) if ("nano".equals(entry.getValue()) || "nano-count".equals(entry.getValue())) throw new Failure(Failure.Code.HALTED);
         BigDecimal total = childTotal.add(own); if (total.compareTo(ceiling) > 0) throw new Failure(Failure.Code.HALTED);
         records.add(new CarryForwardBudget.Prior(path.toString(), fingerprint, own, BigDecimal.ZERO, ownDispatches)); totals.put(path, total); visiting.remove(path); return newChildTotal.add(own);
     }
