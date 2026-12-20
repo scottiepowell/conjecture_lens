@@ -36,23 +36,29 @@ if ($Example -eq 'noaa') {
     $store = Join-Path $ReviewRoot 'usgs.tsv'
 }
 
-$psi = [Diagnostics.ProcessStartInfo]::new()
-$psi.FileName = $javaCommand.Source
-$psi.WorkingDirectory = $bundle
-$psi.UseShellExecute = $false
-$psi.RedirectStandardOutput = $true
-$psi.RedirectStandardError = $true
-foreach ($arg in @('-jar', $jar, 'review-screen', $source, $answer, $store, '0')) { [void]$psi.ArgumentList.Add($arg) }
-$process = [Diagnostics.Process]::new()
-$process.StartInfo = $psi
-if (-not $process.Start()) { throw 'Could not start Java.' }
+function Quote-ProcessArgument([string]$value) {
+    return '"' + $value.Replace('"', '\"') + '"'
+}
+
+$logRoot = Join-Path $env:TEMP 'ConjectureLens'
+New-Item -ItemType Directory -Path $logRoot -Force | Out-Null
+$suffix = [guid]::NewGuid().ToString('N')
+$stdoutLog = Join-Path $logRoot ("review-$suffix.out.log")
+$stderrLog = Join-Path $logRoot ("review-$suffix.err.log")
+$arguments = @('-jar', (Quote-ProcessArgument $jar), 'review-screen', (Quote-ProcessArgument $source), (Quote-ProcessArgument $answer), (Quote-ProcessArgument $store), '0')
+$process = Start-Process -FilePath $javaCommand.Source -ArgumentList $arguments -WorkingDirectory $bundle -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
 try {
-    $lineTask = $process.StandardOutput.ReadLineAsync()
-    if (-not $lineTask.Wait(10000)) { throw 'The review app did not print a loopback URL within 10 seconds.' }
-    $urlLine = $lineTask.Result
-    if ($urlLine -notmatch '^http://127\.0\.0\.1:\d+/$') {
-        $errorText = $process.StandardError.ReadToEnd()
-        throw "The review app did not return a loopback URL. Output: $urlLine $errorText"
+    $deadline = [DateTime]::UtcNow.AddSeconds(10)
+    $urlLine = $null
+    while ([DateTime]::UtcNow -lt $deadline -and $null -eq $urlLine) {
+        if (Test-Path -LiteralPath $stdoutLog) {
+            $urlLine = Get-Content -LiteralPath $stdoutLog | Where-Object { $_ -match '^http://127\.0\.0\.1:\d+/$' } | Select-Object -First 1
+        }
+        if ($null -eq $urlLine) { Start-Sleep -Milliseconds 100 }
+    }
+    if ($null -eq $urlLine) {
+        $errorText = if (Test-Path -LiteralPath $stderrLog) { Get-Content -Raw -LiteralPath $stderrLog } else { '' }
+        throw "The review app did not return a loopback URL within 10 seconds. $errorText"
     }
     Write-Output "URL=$urlLine"
     Write-Output "PID=$($process.Id)"
