@@ -163,6 +163,25 @@ final class CitationGroundingTest {
         assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"));
     }
 
+    @Test void explicitBulletMarkerPreservesLeadingCitationOnDistinctBullet() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        for (String marker : List.of("-", "*", "•")) {
+            String response = marker + " Claim one [p1].\n" + marker + " [p2] Claim two.";
+            var attachments = CitationGrounding.claimAttachments(response);
+            assertEquals(List.of(List.of("p1"), List.of("p2")),
+                attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList(), marker);
+            assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"), marker);
+        }
+    }
+
+    @Test void plainWrappedContinuationStillSuppressesTheAmbiguousLeadingCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"},{\"id\":\"p3\",\"text\":\"Third fact.\"}]}";
+        String response = "Claim one. [p1]\n[p2] Claim two. Claim three. [p3]";
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");

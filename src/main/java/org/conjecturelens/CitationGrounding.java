@@ -117,7 +117,9 @@ final class CitationGrounding {
 
     private static String claimText(String raw, boolean suppressLeadingContinuation) {
         String claim = raw.trim();
-        if (suppressLeadingContinuation) {
+        // An explicit bullet plus horizontal whitespace starts a distinct list item;
+        // its leading citation is intentional. Plain wrapped lines remain conservative.
+        if (suppressLeadingContinuation && !claim.matches("^[-*•]\\h+.*")) {
             claim = claim.replaceFirst("^((?:[-*•]\\h*)?)(?:(?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])\\h*)+", "$1").trim();
         }
         return claim;
