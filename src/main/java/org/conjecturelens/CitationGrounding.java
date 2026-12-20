@@ -96,12 +96,31 @@ final class CitationGrounding {
         String normalized = response.replaceAll(
             "([.!?])\\h+((?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])(?:\\h*\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])*)",
             " $2$1");
-        for (String part : normalized.split("(?<=[.!?])\\s+|\\R+")) {
-            String claim = part.trim();
-            if (claim.isEmpty() || claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) continue;
+        var separators = Pattern.compile("(?<=[.!?])\\h+|\\R+").matcher(normalized);
+        int start = 0; boolean previousHadCitation = false;
+        while (separators.find()) {
+            String claim = claimText(normalized.substring(start, separators.start()),
+                previousHadCitation && separators.group().matches("\\R+"));
+            if (!claim.isEmpty() && !claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) {
+                result.add(claim);
+                previousHadCitation = CITATION.matcher(claim).find();
+            }
+            start = separators.end();
+        }
+        String claim = claimText(normalized.substring(start), previousHadCitation && start > 0 &&
+            normalized.substring(0, start).matches("(?s).*\\R+"));
+        if (!claim.isEmpty() && !claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) {
             result.add(claim);
         }
         return result;
+    }
+
+    private static String claimText(String raw, boolean suppressLeadingContinuation) {
+        String claim = raw.trim();
+        if (suppressLeadingContinuation) {
+            claim = claim.replaceFirst("^((?:[-*•]\\h*)?)(?:(?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])\\h*)+", "$1").trim();
+        }
+        return claim;
     }
 
     record ClaimAttachment(String claim, List<String> ids) {}

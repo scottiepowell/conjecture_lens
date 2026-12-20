@@ -123,6 +123,26 @@ final class CitationGroundingTest {
         }
     }
 
+    @Test void lineBreakCitationDoesNotContinueThePreviousGroupOrCiteTheNextClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        for (String boundary : List.of("\n", "\r\n", String.valueOf((char) 0x0B), "\f")) {
+            String response = "Claim one. [p1]" + boundary + "[p2] Claim two.";
+            var attachments = CitationGrounding.claimAttachments(response);
+            assertEquals(List.of(List.of("p1"), List.of()),
+                attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList(),
+                boundary.codePoints().boxed().toList().toString());
+            var audit = CitationGrounding.audit(source, "json", response);
+            assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+            assertFalse((Boolean) audit.get("valid"));
+        }
+    }
+
+    @Test void anUnrelatedLeadingCitationStillRemainsAnIntentionalContext() {
+        var attachments = CitationGrounding.claimAttachments("[p2] Claim two.");
+        assertEquals(List.of(List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
