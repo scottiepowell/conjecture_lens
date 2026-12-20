@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "sourceFormat": "labeled-json",
+  "nanoModel": "gpt-5.4-nano-2026-03-17",
+  "promptVersion": "task0049-offline-v1",
+  "settings": {
+    "max_output_tokens": 512,
+    "store": false,
+    "stream": false,
+    "tools": [],
+    "tool_choice": "none"
+  },
+  "cases": [
+    {
+      "id": "01-noaa-outlook",
+      "source": "fixtures/task0049/sources/01-noaa-outlook/labeled.json",
+      "scoring": "fixtures/task0049/scoring/01-noaa-outlook.md",
+      "handLabels": {
+        "p1": "phenomenon",
+        "p2": "context"
+      },
+      "sourceSha256": "1163b131b614f8d495a7f10d6409e5d3b96b43a5f93b687dbcf19484ab8f2665"
+    },
+    {
+      "id": "02-usgs-magnitude",
+      "source": "fixtures/task0049/sources/02-usgs-magnitude/labeled.json",
+      "scoring": "fixtures/task0049/scoring/02-usgs-magnitude.md",
+      "handLabels": {
+        "p1": "measurement",
+        "p2": "context",
+        "p3": "qualification"
+      },
+      "sourceSha256": "530d6ba94e972faa3a910ca214710da5372a039deb5ffd76c8da195d2dd8f278"
+    }
+  ]
+}
