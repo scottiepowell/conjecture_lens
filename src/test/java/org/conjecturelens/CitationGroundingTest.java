@@ -82,6 +82,20 @@ final class CitationGroundingTest {
         assertFalse((Boolean) audit.get("valid"));
     }
 
+    @Test void detachedCitationOnNextLineDoesNotSatisfyEitherClaimLf() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First.\n\n[p1]\nSecond.");
+        assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void detachedCitationOnNextLineDoesNotSatisfyEitherClaimCrLf() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First.\r\n\r\n[p1]\r\nSecond.");
+        assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void unknownTrailingCitationRemainsUnknown() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p9]");

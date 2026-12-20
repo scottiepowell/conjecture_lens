@@ -35,3 +35,9 @@ All four retained the same three cited IDs, with zero unknown IDs and zero malfo
 - Java 21 Maven `clean verify`: **151 tests, 0 failures, 0 skipped; BUILD SUCCESS**.
 - Packaged CLI replay: all four frozen responses processed successfully; results are shown above.
 - No live settings, credentials, journals, spending, or raw response artifacts were changed or committed.
+
+## Review follow-up
+
+The first draft used `\\s+`, which could consume a line break. It now uses horizontal whitespace only (`[^\\S\\r\\n]`) and permits an optional CR before the line end. Added LF and CRLF regressions for `First.\\n\\n[p1]\\nSecond.` and its CRLF equivalent; the detached citation is not credited to either neighboring claim. The standalone-token filter was narrowed so a one-word sentence such as `First.` remains a claim rather than being mistaken for an ID label.
+
+Follow-up validation: Java 21 `mvn clean verify` passed **153 tests**, with 0 failures and 0 skipped. The four frozen Task 0044 answers were replayed byte-for-byte again through the packaged CLI with the same before/after outcomes above. Draft PR #20 remains open and unmerged.
