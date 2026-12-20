@@ -14,7 +14,7 @@ function Invoke-ReviewSmoke([string]$example) {
     $output = @(& pwsh -NoProfile -File $launcher -Example $example -NoBrowser -ReviewRoot $reviewRoot 2>&1)
     $urlLine = $output | Where-Object { $_ -like 'URL=http://127.0.0.1:*' } | Select-Object -First 1
     $pidLine = $output | Where-Object { $_ -like 'PID=*' } | Select-Object -First 1
-    if ($null -eq $urlLine -or $null -eq $pidLine) { throw "Launcher failed for $example: $($output -join ' ')" }
+    if ($null -eq $urlLine -or $null -eq $pidLine) { throw "Launcher failed for ${example}: $($output -join ' ')" }
     $url = ($urlLine -replace '^URL=', '').Trim()
     $pid = [int](($pidLine -replace '^PID=', '').Trim())
     try {
