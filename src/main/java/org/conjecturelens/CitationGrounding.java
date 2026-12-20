@@ -17,6 +17,8 @@ import static org.conjecturelens.WireJson.*;
 final class CitationGrounding {
     private static final Pattern CITATION = Pattern.compile("\\[(?:ID:\\s*)?([A-Za-z0-9_.-]+)\\]");
     private static final Pattern PROSE_ID = Pattern.compile("^\\[([A-Za-z0-9_.-]+)(?:;[^]]+)?\\]\\s*(.*)$");
+    private static final Pattern CLAIM_SEPARATOR = Pattern.compile(
+        "(?<!U\\.S\\.)(?<=[.!?])\\h+|(?<=U\\.S\\.)\\h++(?!\\p{Ll})|\\R+");
 
     record Source(List<String> ids, Map<String, String> textById, boolean idsSupplied) {
         Map<String, Object> mapping() { return object("ids", ids, "textById", textById); }
@@ -96,7 +98,7 @@ final class CitationGrounding {
         String normalized = response.replaceAll(
             "([.!?])\\h+((?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])(?:\\h*\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])*)",
             " $2$1");
-        var separators = Pattern.compile("(?<=[.!?])\\h+|\\R+").matcher(normalized);
+        var separators = CLAIM_SEPARATOR.matcher(normalized);
         int start = 0; boolean previousHadCitation = false; boolean previousSeparatorWasLineBreak = false;
         while (separators.find()) {
             String claim = claimText(normalized.substring(start, separators.start()),

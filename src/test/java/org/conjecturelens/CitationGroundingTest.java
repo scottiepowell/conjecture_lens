@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.conjecturelens.WireJson.*;
 
 final class CitationGroundingTest {
@@ -179,6 +181,83 @@ final class CitationGroundingTest {
         String response = "Claim one. [p1]\n[p2] Claim two. Claim three. [p3]";
         var audit = CitationGrounding.audit(source, "json", response);
         assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void midSentenceUsAbbreviationStaysInsideTheCitedClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S. temperature.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("The report covers U.S. temperature [p1].");
+        assertEquals(List.of(List.of("p1")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", "The report covers U.S. temperature [p1].").get("valid"));
+    }
+
+    @Test void UsEndingASentenceStillSplitsBeforeTheNextUncitedClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "The report covers the U.S. [p1]. It continues without a citation.");
+        assertEquals(List.of("It continues without a citation."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void UsAbbreviationDoesNotBorrowCitationAcrossLineOrBulletBoundaries() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S.\"},{\"id\":\"p2\",\"text\":\"The next item.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("The report covers U.S.\n- The next item [p2].");
+        assertEquals(List.of(List.of(), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+    }
+
+    @Test void UsAbbreviationOnlySuppressesBoundaryForLowercaseContinuation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S. temperature.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("The report covers U.S. temperature [p1].");
+        assertEquals(List.of(List.of("p1")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", "The report covers U.S. temperature [p1].").get("valid"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "  ", " \t "})
+    void UsAbbreviationConsumesCompleteWhitespaceBeforeLowercaseContinuation(String separator) {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S. temperature.\"}]}";
+        String response = "The report covers U.S." + separator + "temperature [p1].";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of("p1")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"));
+    }
+
+    @Test void UsAbbreviationStillSplitsBeforeNonLowercaseAfterMultipleSpaces() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"},{\"id\":\"p2\",\"text\":\"Temperatures rose.\"}]}";
+        for (String response : List.of(
+                "The report covers the U.S.  \u201cTemperatures rose\u201d [p2].",
+                "The report covers the U.S.  2027 outlook [p2].",
+                "The report covers the U.S.  Temperatures rose [p2].")) {
+            var attachments = CitationGrounding.claimAttachments(response);
+            assertEquals(List.of(List.of(), List.of("p2")),
+                attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList(), response);
+            assertEquals(List.of("The report covers the U.S."),
+                CitationGrounding.audit(source, "json", response).get("uncitedClaims"), response);
+        }
+    }
+
+    @Test void UsAbbreviationBeforeQuotedSentenceDoesNotBorrowFollowingCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"},{\"id\":\"p2\",\"text\":\"Temperatures rose.\"}]}";
+        String response = "The report covers the U.S. “Temperatures rose” [p2].";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of(), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("The report covers the U.S."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void UsAbbreviationBeforeNumericSentenceDoesNotBorrowFollowingCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"},{\"id\":\"p2\",\"text\":\"2027 outlook.\"}]}";
+        String response = "The report covers the U.S. 2027 outlook [p2].";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of(), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("The report covers the U.S."), audit.get("uncitedClaims"));
         assertFalse((Boolean) audit.get("valid"));
     }
 
