@@ -27,6 +27,7 @@ public final class Main {
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
                 out.println("jev-reconcile-uncharged JEV_JOURNAL SCOPE_FINGERPRINT ACCOUNT_KEY_SHA256 EVIDENCE.json (offline; append-only)");
+                out.println("jev-one-call-scope SCOPE_JOURNAL LEGACY_JOURNAL SCOPE_FINGERPRINT LEGACY_SHA256 --fake (offline smoke)");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
                 out.println("paired-live-carry CONFIG SCOPE.properties MANIFEST.json --authorize-live (linked cumulative scope)");
@@ -67,6 +68,16 @@ public final class Main {
                      var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                     var result = PairedLiveRunner.run(cases, config, keys, transport, ledger, jevScope, today);
                     out.println(Json.encode(result));
+                }
+                return 0;
+            }
+            if (args.length == 6 && args[0].equals("jev-one-call-scope") && args[5].equals("--fake")) {
+                var plan = new JevOneCallScope.Plan(Path.of(args[1]).toAbsolutePath().normalize(), Path.of(args[2]).toAbsolutePath().normalize(), args[3], args[4], 1, 1, 2, 1);
+                try (var scope = JevOneCallScope.open(plan)) {
+                    String id = scope.reserveBeforeDispatch();
+                    // Deliberately local fake transport result; this command never opens a network transport.
+                    scope.settle(id, 0, 0, false);
+                    out.println(Json.encode(scope.report()));
                 }
                 return 0;
             }
