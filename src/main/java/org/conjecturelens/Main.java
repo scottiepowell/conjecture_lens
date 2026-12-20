@@ -28,6 +28,7 @@ public final class Main {
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
                 out.println("jev-reconcile-uncharged JEV_JOURNAL SCOPE_FINGERPRINT ACCOUNT_KEY_SHA256 EVIDENCE.json (offline; append-only)");
                 out.println("jev-one-call-scope SCOPE_JOURNAL LEGACY_JOURNAL SCOPE_FINGERPRINT LEGACY_SHA256 --fake (offline smoke)");
+                out.println("jev-recovery-smoke JOURNAL --fake (offline; no network)");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
                 out.println("paired-live-carry CONFIG SCOPE.properties MANIFEST.json --authorize-live (linked cumulative scope)");
@@ -68,6 +69,17 @@ public final class Main {
                      var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                     var result = PairedLiveRunner.run(cases, config, keys, transport, ledger, jevScope, today);
                     out.println(Json.encode(result));
+                }
+                return 0;
+            }
+            if (args.length == 3 && args[0].equals("jev-recovery-smoke") && args[2].equals("--fake")) {
+                String fp = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+                String digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+                try (var journal = JevRecoverableAttempt.open(Path.of(args[1]).toAbsolutePath().normalize())) {
+                    journal.reserve(new JevRecoverableAttempt.Intent("fake-attempt", "2026-12-20T12:00:00Z", fp, "conjecture-lens", "jev-1.14", digest, "corr-fake"));
+                    journal.response("fake-attempt", new JevRecoverableAttempt.ProviderMeta("dec_fake", 200, null, "2026-12-20T12:00:01Z"));
+                    journal.settle("fake-attempt", new JevRecoverableAttempt.Lookup("dec_fake", "corr-fake", 200, null, true, 414, 0, "2026-12-20T12:00:01Z"));
+                    out.println(Json.encode(journal.report()));
                 }
                 return 0;
             }
