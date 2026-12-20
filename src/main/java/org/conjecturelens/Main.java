@@ -8,6 +8,8 @@ import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.UUID;
 import static org.conjecturelens.Fixtures.object;
+import static org.conjecturelens.WireJson.str;
+import static org.conjecturelens.WireJson.count;
 
 public final class Main {
     private Main() {}
@@ -24,6 +26,8 @@ public final class Main {
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
+                out.println("jev-reconcile-uncharged JEV_JOURNAL SCOPE_FINGERPRINT ACCOUNT_KEY_SHA256 EVIDENCE.json (offline; append-only)");
+                out.println("jev-one-call-scope SCOPE_JOURNAL LEGACY_JOURNAL SCOPE_FINGERPRINT LEGACY_SHA256 --fake (offline smoke)");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
                 out.println("paired-live-carry CONFIG SCOPE.properties MANIFEST.json --authorize-live (linked cumulative scope)");
@@ -65,6 +69,32 @@ public final class Main {
                     var result = PairedLiveRunner.run(cases, config, keys, transport, ledger, jevScope, today);
                     out.println(Json.encode(result));
                 }
+                return 0;
+            }
+            if (args.length == 6 && args[0].equals("jev-one-call-scope") && args[5].equals("--fake")) {
+                var plan = new JevOneCallScope.Plan(Path.of(args[1]).toAbsolutePath().normalize(), Path.of(args[2]).toAbsolutePath().normalize(), args[3], args[4], 1, 1, 2, 1);
+                try (var scope = JevOneCallScope.open(plan)) {
+                    String id = scope.reserveBeforeDispatch();
+                    // Deliberately local fake transport result; this command never opens a network transport.
+                    scope.settle(id, 0, 0, false);
+                    out.println(Json.encode(scope.report()));
+                }
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("jev-reconcile-uncharged")) {
+                Path journal = Path.of(args[1]).toAbsolutePath().normalize();
+                Path evidencePath = Path.of(args[4]).toAbsolutePath().normalize();
+                LiveKeys.noSymlinks(journal); LiveKeys.noSymlinks(evidencePath);
+                if (!Files.isRegularFile(evidencePath, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    || Files.size(evidencePath) > 20_000) throw new Failure(Failure.Code.INVALID_FIXTURE);
+                var e = WireJson.parse(Files.readString(evidencePath));
+                if (!e.keySet().equals(java.util.Set.of("reservationId", "requestReference", "accountKeySha256", "observedAt", "evidenceSha256", "statusCode", "providerCode", "charged")))
+                    throw new Failure(Failure.Code.INVALID_FIXTURE);
+                var evidence = new JevHoldReconciler.Evidence(str(e, "reservationId"), str(e, "requestReference"),
+                    str(e, "accountKeySha256"), str(e, "observedAt"), str(e, "evidenceSha256"), count(e, "statusCode"), str(e, "providerCode"), e.get("charged").getAsBoolean());
+                JevHoldReconciler.reconcile(journal, args[2], args[3], evidence);
+                out.println(Json.encode(Fixtures.object("status", "reconciled_no_charge", "reservationId", evidence.reservationId(),
+                    "providerStatus", 402, "providerCode", "insufficient_quota", "charged", false)));
                 return 0;
             }
             if (args.length == 3 && args[0].equals("paired-offline")) {
