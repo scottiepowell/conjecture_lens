@@ -1,0 +1,4 @@
+{
+  "01-noaa-outlook": {"p1":"phenomenon", "p2":"context"},
+  "02-usgs-magnitude": {"p1":"measurement", "p2":"context", "p3":"qualification"}
+}
