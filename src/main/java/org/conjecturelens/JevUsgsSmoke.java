@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import static org.conjecturelens.Fixtures.object;
@@ -20,7 +21,7 @@ final class JevUsgsSmoke {
             String scopeFingerprint, String legacySha256, Path attemptJournal, String expectedSourceSha256,
             ProviderTransport transport, boolean fake) throws IOException {
         LiveConfig config = LiveConfig.read(configPath);
-        requireBillingEvidence(config);
+        Budget budget = localBudget(config);
         if (!fake) config.requireReady(java.time.LocalDate.now(java.time.ZoneOffset.UTC));
         LiveKeys.noSymlinks(sourcePath);
         if (!Files.isRegularFile(sourcePath, java.nio.file.LinkOption.NOFOLLOW_LINKS) || Files.size(sourcePath) > 200_000)
@@ -41,27 +42,52 @@ final class JevUsgsSmoke {
             String dispatchAt = Instant.now().toString();
             try (var attempt = JevRecoverableAttempt.open(attemptJournal.toAbsolutePath().normalize())) {
                 attempt.reserve(new JevRecoverableAttempt.Intent(scopeAttempt, dispatchAt, scopeFingerprint,
-                    "conjecture-lens", config.get("jevModel"), digest, scopeAttempt));
+                    "conjecture-lens", config.get("jevModel"), digest, scopeAttempt), budget.maxUsd(),
+                    budget.maxInputTokens(), budget.maxCredits());
                 LiveKeys keys = LiveKeys.read(config);
-                String response = transport.post(Endpoint.JEV, keys.forEndpoint(Endpoint.JEV), scopeAttempt, body,
+                ProviderTransport.Response provider = transport.send(Endpoint.JEV, keys.forEndpoint(Endpoint.JEV), scopeAttempt, body,
                     config.integer("timeoutSeconds"));
-                if (keys.appearsIn(response)) throw new Failure(Failure.Code.CREDENTIALS);
-                JsonObject wire = parse(response);
-                String requestId = str(wire, "id");
+                String observedAt = Instant.now().toString();
+                String errorCode = provider.errorCode();
+                if (provider.statusCode() != 200 && errorCode == null) errorCode = errorCode(provider.body());
+                attempt.response(scopeAttempt, new JevRecoverableAttempt.ProviderMeta(provider.requestId(), provider.statusCode(), errorCode, observedAt),
+                    provider.tokensRemaining(), provider.creditsRemaining());
+                if (provider.statusCode() == 402) {
+                    if (!"insufficient_quota".equals(errorCode)) throw new Failure(Failure.Code.PROVIDER_IO);
+                    attempt.settleBudget(scopeAttempt, new JevRecoverableAttempt.Settlement(provider.requestId(), 402, errorCode,
+                        false, 0, 0, "none", BigDecimal.ZERO, observedAt));
+                    scope.settle(scopeAttempt, 0, 0, false);
+                    return object("status", "rejected-no-charge", "networkCalls", 1, "validLabels", false,
+                        "inputTokens", 0, "chargedCredits", 0, "sourceSha256", actualSourceSha256, "attemptId", scopeAttempt);
+                }
+                if (provider.statusCode() != 200) throw new Failure(Failure.Code.PROVIDER_IO);
+                JsonObject wire = parse(provider.body());
+                String requestId = wire.has("id") ? str(wire, "id") : provider.requestId();
+                if (requestId != null && !requestId.equals(provider.requestId()))
+                    attempt.response(scopeAttempt, new JevRecoverableAttempt.ProviderMeta(requestId, 200, null, observedAt), provider.tokensRemaining(), provider.creditsRemaining());
                 JsonObject usage = obj(wire, "usage");
                 int input = count(usage, "input_tokens");
+                int output = count(usage, "output_tokens");
+                int chargedTokens = count(usage, "charged_tokens");
                 int credits = count(usage, "charged_credits");
-                attempt.response(scopeAttempt, new JevRecoverableAttempt.ProviderMeta(requestId, 200, null, Instant.now().toString()));
+                String wallet = usage.has("wallet") ? str(usage, "wallet") : null;
+                if (!"tokens".equals(wallet) && !"credits".equals(wallet)) throw new Failure(Failure.Code.PROVIDER_RESPONSE);
+                if (("tokens".equals(wallet) && (chargedTokens <= 0 || credits != 0))
+                    || ("credits".equals(wallet) && (credits != 1 || chargedTokens != 0))) throw new Failure(Failure.Code.PROVIDER_RESPONSE);
+                BigDecimal cost = "tokens".equals(wallet)
+                    ? config.decimal("jevInputUsdPerMillion").multiply(BigDecimal.valueOf(chargedTokens)).movePointLeft(6)
+                    : config.decimal("jevCreditUsd").multiply(BigDecimal.valueOf(credits));
+                attempt.settleBudget(scopeAttempt, new JevRecoverableAttempt.Settlement(requestId, 200, null, true,
+                    input, credits, wallet, cost, observedAt));
                 boolean valid;
                 try { PairedLiveRunner.JevDecision.labels(wire, ids); valid = true; }
                 catch (Failure e) { valid = false; }
-                boolean charged = credits > 0 || count(usage, "charged_tokens") > 0;
-                if (charged) attempt.settle(scopeAttempt, new JevRecoverableAttempt.Lookup(requestId, scopeAttempt, 200, null,
-                    true, input, credits, Instant.now().toString()));
-                scope.settle(scopeAttempt, input, credits, !valid);
-                return object("status", valid ? "completed" : "blocked", "networkCalls", 1,
-                    "requestId", requestId, "validLabels", valid, "inputTokens", input, "chargedCredits", credits,
-                    "sourceSha256", actualSourceSha256, "attemptId", scopeAttempt);
+                boolean over = cost.compareTo(budget.maxUsd()) > 0 || input > budget.maxInputTokens() || credits > budget.maxCredits();
+                scope.settle(scopeAttempt, input, credits, !valid || over);
+                return object("status", over ? "blocked-over-bound" : (valid ? "completed" : "blocked"), "networkCalls", 1,
+                    "requestId", requestId, "validLabels", valid, "inputTokens", input, "outputTokens", output,
+                    "chargedTokens", chargedTokens, "chargedCredits", credits, "wallet", wallet,
+                    "estimatedCostUsd", cost, "sourceSha256", actualSourceSha256, "attemptId", scopeAttempt);
             }
         }
     }
@@ -71,12 +97,24 @@ final class JevUsgsSmoke {
             .getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void requireBillingEvidence(LiveConfig config) {
+    private record Budget(BigDecimal maxUsd, int maxInputTokens, int maxCredits) {}
+    private static Budget localBudget(LiveConfig config) {
         if (config.get("jevInputUsdPerMillion").equals("UNSET") || config.get("jevCreditUsd").equals("UNSET")
-            || config.get("jevMaxInputTokens").equals("UNSET") || config.get("jevMaxCredits").equals("UNSET"))
-            throw new Failure(Failure.Code.LIVE_DISABLED);
-        if (config.integer("jevMaxInputTokens") > 32000 || config.integer("jevMaxInputTokensPerRun") > 32000
-            || config.integer("jevMaxCredits") < 0) throw new Failure(Failure.Code.INVALID_CONFIG);
+            || config.get("jevMaxInputTokens").equals("UNSET") || config.get("jevMaxCredits").equals("UNSET")
+            || config.get("maxSpendUsd").equals("UNSET")) throw new Failure(Failure.Code.LIVE_DISABLED);
+        int input = Math.min(config.integer("jevMaxInputTokens"), config.integer("jevMaxInputTokensPerRun"));
+        int credits = Math.min(config.integer("jevMaxCredits"), 1);
+        if (input <= 0 || input > 32000 || credits < 0) throw new Failure(Failure.Code.INVALID_CONFIG);
+        BigDecimal tokenCost = config.decimal("jevInputUsdPerMillion").multiply(BigDecimal.valueOf(input)).movePointLeft(6);
+        BigDecimal creditCost = config.decimal("jevCreditUsd").multiply(BigDecimal.valueOf(credits));
+        BigDecimal maximum = tokenCost.max(creditCost);
+        if (maximum.compareTo(config.decimal("maxSpendUsd")) > 0) throw new Failure(Failure.Code.SPEND_CAP);
+        return new Budget(maximum, input, credits);
+    }
+    private static String errorCode(String body) {
+        try { JsonObject root = parse(body); if (root.has("error")) { JsonObject e = obj(root, "error"); if (e.has("code")) return str(e, "code"); } }
+        catch (Failure ignored) { }
+        return null;
     }
 
     static ProviderTransport fakeTransport() {

@@ -25,7 +25,12 @@ interface ProviderTransport extends AutoCloseable {
         final URI uri;
         Endpoint(String uri) { this.uri = URI.create(uri); }
     }
+    record Response(int statusCode, String body, String requestId, String errorCode,
+                    String tokensRemaining, String creditsRemaining) {}
     String post(Endpoint endpoint, String credential, String id, String body, int timeoutSeconds);
+    default Response send(Endpoint endpoint, String credential, String id, String body, int timeoutSeconds) {
+        return new Response(200, post(endpoint, credential, id, body, timeoutSeconds), null, null, null, null);
+    }
     @Override default void close() { }
 
     /** Only this implementation can reach the network. No caller-supplied URLs or redirects. */
@@ -43,6 +48,11 @@ interface ProviderTransport extends AutoCloseable {
         }
         Https(HttpClient client) { this.client = client; } // Package-private transport test seam.
         public String post(Endpoint endpoint, String credential, String id, String body, int timeoutSeconds) {
+            var response = send(endpoint, credential, id, body, timeoutSeconds);
+            if (response.statusCode() != 200) throw new Failure(Failure.Code.PROVIDER_IO);
+            return response.body();
+        }
+        public Response send(Endpoint endpoint, String credential, String id, String body, int timeoutSeconds) {
             var builder = HttpRequest.newBuilder(endpoint.uri).timeout(Duration.ofSeconds(timeoutSeconds))
                 .header("Authorization", "Bearer " + credential).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
@@ -50,8 +60,10 @@ interface ProviderTransport extends AutoCloseable {
             var future = client.sendAsync(builder.build(), info -> new LimitedBody());
             try {
                 var response = future.get(timeoutSeconds, TimeUnit.SECONDS);
-                if (response.statusCode() != 200) throw new Failure(Failure.Code.PROVIDER_IO);
-                return new String(response.body(), StandardCharsets.UTF_8);
+                return new Response(response.statusCode(), new String(response.body(), StandardCharsets.UTF_8),
+                    response.headers().firstValue("X-Request-ID").orElse(null), null,
+                    response.headers().firstValue("X-Jev-Tokens-Remaining").orElse(null),
+                    response.headers().firstValue("X-Jev-Credits-Remaining").orElse(null));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt(); throw new Failure(Failure.Code.PROVIDER_IO);
             } catch (Exception e) { throw new Failure(Failure.Code.PROVIDER_IO); }
