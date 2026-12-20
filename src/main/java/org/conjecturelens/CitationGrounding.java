@@ -18,7 +18,7 @@ final class CitationGrounding {
     private static final Pattern CITATION = Pattern.compile("\\[(?:ID:\\s*)?([A-Za-z0-9_.-]+)\\]");
     private static final Pattern PROSE_ID = Pattern.compile("^\\[([A-Za-z0-9_.-]+)(?:;[^]]+)?\\]\\s*(.*)$");
     private static final Pattern CLAIM_SEPARATOR = Pattern.compile(
-        "(?<!U\\.S\\.)(?<=[.!?])\\h+|(?<=[.!?])\\h+(?=[A-Z])|\\R+");
+        "(?<!U\\.S\\.)(?<=[.!?])\\h+|(?<=U\\.S\\.)\\h+(?!\\p{Ll})|\\R+");
 
     record Source(List<String> ids, Map<String, String> textById, boolean idsSupplied) {
         Map<String, Object> mapping() { return object("ids", ids, "textById", textById); }

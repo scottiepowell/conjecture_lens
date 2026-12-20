@@ -204,6 +204,36 @@ final class CitationGroundingTest {
             attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
     }
 
+    @Test void UsAbbreviationOnlySuppressesBoundaryForLowercaseContinuation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S. temperature.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("The report covers U.S. temperature [p1].");
+        assertEquals(List.of(List.of("p1")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", "The report covers U.S. temperature [p1].").get("valid"));
+    }
+
+    @Test void UsAbbreviationBeforeQuotedSentenceDoesNotBorrowFollowingCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"},{\"id\":\"p2\",\"text\":\"Temperatures rose.\"}]}";
+        String response = "The report covers the U.S. “Temperatures rose” [p2].";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of(), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("The report covers the U.S."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void UsAbbreviationBeforeNumericSentenceDoesNotBorrowFollowingCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"},{\"id\":\"p2\",\"text\":\"2027 outlook.\"}]}";
+        String response = "The report covers the U.S. 2027 outlook [p2].";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of(), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("The report covers the U.S."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
