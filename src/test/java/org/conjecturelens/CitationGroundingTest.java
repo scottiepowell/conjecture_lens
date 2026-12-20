@@ -75,6 +75,25 @@ final class CitationGroundingTest {
         assertTrue((Boolean) audit.get("valid"));
     }
 
+    @Test void sameLineTrailingCitationsAttachToTheImmediatelyPrecedingClaims() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Claim one.\"},{\"id\":\"p2\",\"text\":\"Claim two.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("Claim one. [p1] Claim two. [p2]");
+        assertEquals(List.of("Claim one [p1].", "Claim two [p2]."),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::claim).toList());
+        assertEquals(List.of(List.of("p1"), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", "Claim one. [p1] Claim two. [p2]");
+        assertEquals(List.of(), audit.get("uncitedClaims"));
+        assertTrue((Boolean) audit.get("valid"));
+    }
+
+    @Test void sameLineCitationCannotAlsoSatisfyTheFollowingClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Claim one.\"},{\"id\":\"p2\",\"text\":\"Claim two.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "Claim one. [p1] Claim two.");
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
