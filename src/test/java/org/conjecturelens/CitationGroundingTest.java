@@ -182,6 +182,28 @@ final class CitationGroundingTest {
         assertFalse((Boolean) audit.get("valid"));
     }
 
+    @Test void midSentenceUsAbbreviationStaysInsideTheCitedClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S. temperature.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("The report covers U.S. temperature [p1].");
+        assertEquals(List.of(List.of("p1")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", "The report covers U.S. temperature [p1].").get("valid"));
+    }
+
+    @Test void UsEndingASentenceStillSplitsBeforeTheNextUncitedClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "The report covers the U.S. [p1]. It continues without a citation.");
+        assertEquals(List.of("It continues without a citation."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void UsAbbreviationDoesNotBorrowCitationAcrossLineOrBulletBoundaries() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S.\"},{\"id\":\"p2\",\"text\":\"The next item.\"}]}";
+        var attachments = CitationGrounding.claimAttachments("The report covers U.S.\n- The next item [p2].");
+        assertEquals(List.of(List.of(), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
