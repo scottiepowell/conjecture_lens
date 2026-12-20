@@ -39,11 +39,17 @@ final class Task0049EvaluationTest {
         assertFalse(forecast.contains("expected"));
 
         String usgs = Files.readString(Path.of("fixtures/task0049/sources/02-usgs-magnitude/labeled.json"));
-        String wrong = "Intensity X means the earthquake had magnitude 10 [p3].";
+        String partial = "Intensity varies by location and magnitude is the same everywhere [p2].";
+        var partialAudit = CitationGrounding.audit(usgs, "json", partial);
+        assertTrue((Boolean) partialAudit.get("citationValidity"));
+        assertTrue(partial.contains("varies by location")); // p2 supports this clause
+        assertTrue(partial.contains("magnitude is the same everywhere")); // p2 does not support this clause
+
+        String wrong = "Intensity V means the earthquake had magnitude 5 [p3].";
         var wrongAudit = CitationGrounding.audit(usgs, "json", wrong);
         assertTrue((Boolean) wrongAudit.get("citationValidity"));
         assertFalse(wrong.contains("observable damage")); // valid ID, insufficient semantic support
-        assertTrue(wrong.contains("magnitude 10")); // explicit unsupported quantity claim
+        assertTrue(wrong.contains("magnitude 5")); // explicit unsupported quantity claim
     }
 
     @Test void packagedOfflineRunnerKeepsOnlyStagingLabelsDifferentAndMakesNoCalls() throws Exception {

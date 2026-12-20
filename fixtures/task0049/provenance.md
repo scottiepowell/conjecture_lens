@@ -15,7 +15,7 @@ Retrieved 2026-12-20. These are exact excerpts, preserved in `source.txt` and sp
 
 - URL: https://www.usgs.gov/faqs/what-difference-between-earthquake-magnitude-and-earthquake-intensity-what-modified-mercalli
 - Official page: U.S. Geological Survey FAQ, “What is the difference between earthquake magnitude and earthquake intensity? What is the Modified Mercalli Intensity Scale?”
-- Excerpt begins at “Magnitude scales, like the moment magnitude...” and ends at “Intensity X (10) is the highest value on the MMI.”
+- Excerpt begins at “Magnitude scales, like the moment magnitude...” and ends at “For example a level I-V on the Mercalli scale would represent a small amount of observable damage.”
 - Retrieval date: 2026-12-20.
-- `source.txt` SHA-256: `9ebea342e738164914965586624994e00feac511c2ca742708d5970df5189aec`
+- `source.txt` SHA-256: `fc76bdee8ec76c1564971cbe0a89d00905aa185f0e2def9a394ffed09b1fccb3`
 - Stable IDs: `p1`, `p2`, and `p3` are the three contiguous paragraphs in source order.
