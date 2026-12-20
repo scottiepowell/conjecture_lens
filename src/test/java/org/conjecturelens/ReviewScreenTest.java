@@ -57,6 +57,32 @@ final class ReviewScreenTest {
         String unknownHtml = runAndGet(USGS, unknown, dir.resolve("unknown.tsv"));
         assertTrue(unknownHtml.contains("unresolved unknown ID"));
         assertTrue(unknownHtml.contains("attached IDs: unknown"));
+
+        Path rated = dir.resolve("rated.txt");
+        Files.writeString(rated, "A finding [p1].");
+        Path ratedStore = dir.resolve("rated.tsv");
+        Session session = start(USGS, rated, ratedStore);
+        assertEquals(303, post(session.url, "claim=0&judgment=unsupported&note=USGS+checked"));
+        session.thread.join();
+        String reloaded = runAndGet(USGS, rated, ratedStore);
+        assertTrue(reloaded.contains("unsupported"));
+        assertTrue(reloaded.contains("USGS checked"));
+    }
+
+    @Test void malformedStoreWarnsAndRemainsByteForByteUnchangedOnEdit() throws Exception {
+        Path dir = Files.createTempDirectory("review-screen-corrupt-");
+        Path store = dir.resolve("reviews.tsv");
+        byte[] original = "not-a-valid-review-row\n".getBytes(StandardCharsets.UTF_8);
+        Files.write(store, original);
+        Path response = dir.resolve("answer.txt");
+        Files.writeString(response, "A finding [p1].");
+        Session session = start(NOAA, response, store);
+        String page = get(session.url).body();
+        assertTrue(page.contains("Review store warning"));
+        assertTrue(page.contains("Saves are disabled"));
+        assertEquals(409, post(session.url, "claim=0&judgment=fully-supported&note=must+not+write"));
+        session.thread.join();
+        assertArrayEquals(original, Files.readAllBytes(store));
     }
 
     private static String runAndGet(Path source, Path response, Path store) throws Exception {
@@ -85,6 +111,12 @@ final class ReviewScreenTest {
         HttpResponse<String> response = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(1)).GET().build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
         return response;
+    }
+
+    private static int post(String url, String body) throws Exception {
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(url + "review"))
+            .timeout(Duration.ofSeconds(1)).header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()).statusCode();
     }
 
     private record Session(String url, Thread thread) {}
