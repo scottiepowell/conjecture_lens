@@ -24,4 +24,5 @@ Existing missing/malformed-order checks remain in place. The isolated carry-forw
 - Focused `-Dtest=PairedLiveRunnerTest`: 7 tests passed.
 - Packaged replay: `java -jar target/conjecture-lens-0.1.0.jar paired-offline fixtures/task0049/manifest.json /tmp/task0054-offline-sc0D` returned `offline-paired`, `networkCalls=0`, both cases in order, `reviewerKeysInPayload=false`, and `onlyStagingLabelDiffers=true` for both cases.
 
-Commit: `81ea2f1cb7342759911764f261d8a02de4f8fd2b` (the implementation/result commit).
+
+Implementation commit: `8b2fbcd77d593117bc4a57439d6f2080f49531ef`.
