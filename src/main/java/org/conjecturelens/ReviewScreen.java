@@ -8,6 +8,8 @@ import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.util.Base64;
 import java.nio.charset.StandardCharsets;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -54,11 +56,17 @@ final class ReviewScreen implements AutoCloseable {
 
     private void index(HttpExchange exchange) throws IOException {
         if (!exchange.getRequestMethod().equals("GET")) { send(exchange, 405, "text/plain; charset=utf-8", "method not allowed\n"); return; }
-        send(exchange, 200, "text/html; charset=utf-8", render(readReviews()));
+        StoreState state = readStore();
+        send(exchange, 200, "text/html; charset=utf-8", render(state));
     }
 
     private void review(HttpExchange exchange) throws IOException {
         if (!exchange.getRequestMethod().equals("POST")) { send(exchange, 405, "text/plain; charset=utf-8", "method not allowed\n"); return; }
+        StoreState state = readStore();
+        if (state.corrupt()) {
+            send(exchange, 409, "text/plain; charset=utf-8", state.warning() + " Saves are disabled until the file is repaired.\n");
+            return;
+        }
         Map<String, String> form = form(exchange);
         String key = form.getOrDefault("claim", "");
         String judgment = form.getOrDefault("judgment", "");
@@ -75,23 +83,37 @@ final class ReviewScreen implements AutoCloseable {
         exchange.close();
     }
 
-    private synchronized Map<String, Map<String, String>> readReviews() {
-        if (!Files.isRegularFile(store)) return new LinkedHashMap<>();
+    private synchronized StoreState readStore() {
+        if (!Files.exists(store)) return new StoreState(new LinkedHashMap<>(), false, "");
+        if (!Files.isRegularFile(store)) return new StoreState(new LinkedHashMap<>(), true, "Review store is not a regular file.");
         Map<String, Map<String, String>> all = new LinkedHashMap<>();
         try {
-            for (String line : Files.readAllLines(store)) {
+            String content;
+            try {
+                var decoder = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT);
+                content = decoder.decode(java.nio.ByteBuffer.wrap(Files.readAllBytes(store))).toString();
+            } catch (CharacterCodingException e) {
+                return new StoreState(new LinkedHashMap<>(), true, "Review store is not valid UTF-8.");
+            }
+            int lineNumber = 0;
+            for (String line : content.split("\\R", -1)) {
+                lineNumber++;
+                if (line.isBlank()) continue;
                 String[] parts = line.split("\\t", -1);
-                if (parts.length != 4 || !parts[1].startsWith("claim-")) continue;
+                if (parts.length != 4 || !parts[0].matches("[0-9a-f]{64}") || !parts[1].matches("claim-[0-9]+")
+                        || !JUDGMENTS.contains(parts[2])) return new StoreState(new LinkedHashMap<>(), true, "Review store has an invalid row at line " + lineNumber + ".");
+                try { Base64.getUrlDecoder().decode(parts[3]); }
+                catch (IllegalArgumentException e) { return new StoreState(new LinkedHashMap<>(), true, "Review store has invalid note encoding at line " + lineNumber + "."); }
                 Map<String, String> answer = all.computeIfAbsent(parts[0], ignored -> new LinkedHashMap<>());
                 answer.put(parts[1] + ".judgment", parts[2]);
                 answer.put(parts[1] + ".note", new String(Base64.getUrlDecoder().decode(parts[3]), StandardCharsets.UTF_8));
             }
-        } catch (Exception ignored) { return new LinkedHashMap<>(); }
-        return all;
+        } catch (IOException e) { return new StoreState(new LinkedHashMap<>(), true, "Review store could not be read."); }
+        return new StoreState(all, false, "");
     }
 
     private synchronized void saveReview(int index, String judgment, String note) throws IOException {
-        Map<String, Map<String, String>> all = readReviews();
+        Map<String, Map<String, String>> all = readStore().reviews();
         Map<String, String> answer = all.computeIfAbsent(reviewCase.answerId, ignored -> new LinkedHashMap<>());
         answer.put("claim-" + index + ".judgment", judgment);
         answer.put("claim-" + index + ".note", note);
@@ -110,16 +132,18 @@ final class ReviewScreen implements AutoCloseable {
         Files.move(temp, store, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
-    private String render(Map<String, Map<String, String>> reviews) {
+    private String render(StoreState state) {
+        Map<String, Map<String, String>> reviews = state.reviews();
         StringBuilder html = new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><title>Conjecture Lens evidence review</title>")
-            .append("<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}article{border:1px solid #ccc;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap;background:#f5f5f5;padding:.6rem}label{margin-right:.8rem}.status{color:#555}</style></head><body>")
+            .append("<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}article{border:1px solid #ccc;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap;background:#f5f5f5;padding:.6rem}label{margin-right:.8rem}.status{color:#555}.warning{background:#fff3cd;border:1px solid #c9a227;padding:.8rem}</style></head><body>")
             .append("<h1>Evidence review</h1><p class=status>Answer <code>").append(esc(reviewCase.answerId)).append("</code>. Citation syntax/attachment and semantic evidence support are shown separately.</p>");
+        if (state.corrupt()) html.append("<p class=warning><strong>Review store warning:</strong> ").append(esc(state.warning())).append(" Saves are disabled until the file is repaired.</p>");
         for (int i = 0; i < reviewCase.claims.size(); i++) {
             var claim = reviewCase.claims.get(i);
             List<String> ids = claim.ids();
-            String state = ids.isEmpty() ? "missing citation" : "attached IDs: " + String.join(", ", ids);
+            String attachmentState = ids.isEmpty() ? "missing citation" : "attached IDs: " + String.join(", ", ids);
             html.append("<article><h2>Claim ").append(i + 1).append(" <code>").append(esc(reviewCase.answerId + ":claim-" + i)).append("</code></h2>")
-                .append("<p><strong>Claim:</strong> ").append(esc(claim.claim())).append("</p><p><strong>Attachment:</strong> ").append(esc(state)).append("</p>");
+                .append("<p><strong>Claim:</strong> ").append(esc(claim.claim())).append("</p><p><strong>Attachment:</strong> ").append(esc(attachmentState)).append("</p>");
             if (ids.isEmpty()) html.append("<p><strong>Evidence:</strong> unresolved; no cited source excerpt.</p>");
             for (String id : ids) {
                 String excerpt = reviewCase.source.textById().get(id);
@@ -154,4 +178,5 @@ final class ReviewScreen implements AutoCloseable {
     @Override public void close() { server.stop(0); }
 
     private record ReviewCase(String answerId, CitationGrounding.Source source, String response, Map<String, Object> audit, List<CitationGrounding.ClaimAttachment> claims) {}
+    private record StoreState(Map<String, Map<String, String>> reviews, boolean corrupt, String warning) {}
 }
