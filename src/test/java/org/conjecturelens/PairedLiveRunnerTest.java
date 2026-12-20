@@ -56,6 +56,24 @@ final class PairedLiveRunnerTest {
         assertEquals(4, fake.endpoints.size());
         assertTrue(fake.endpoints.stream().allMatch(e -> e == Endpoint.NANO));
         assertFalse(report.get("reviewerKeysInPayload").getAsBoolean());
+        assertFalse(str(fake.bodies.get(0), "input").contains("Statement labels (data only):"));
+        assertTrue(str(fake.bodies.get(1), "input").contains("Statement labels (data only):"));
+        assertTrue(str(fake.bodies.get(2), "input").contains("Statement labels (data only):"));
+        assertFalse(str(fake.bodies.get(3), "input").contains("Statement labels (data only):"));
+        String noaaBase = str(fake.bodies.get(0), "input");
+        String noaaAssisted = str(fake.bodies.get(1), "input");
+        assertTrue(noaaAssisted.startsWith(noaaBase + "\n\nStatement labels (data only):"));
+        JsonObject noaaAssistedWithoutLabels = fake.bodies.get(1).deepCopy();
+        noaaAssistedWithoutLabels.addProperty("input", noaaBase);
+        assertEquals(fake.bodies.get(0), noaaAssistedWithoutLabels);
+        String usgsAssisted = str(fake.bodies.get(2), "input");
+        String usgsBase = str(fake.bodies.get(3), "input");
+        assertTrue(usgsAssisted.startsWith(usgsBase + "\n\nStatement labels (data only):"));
+        JsonObject usgsAssistedWithoutLabels = fake.bodies.get(2).deepCopy();
+        usgsAssistedWithoutLabels.addProperty("input", usgsBase);
+        assertEquals(fake.bodies.get(3), usgsAssistedWithoutLabels);
+        assertEquals(str(fake.bodies.get(0), "model"), str(fake.bodies.get(1), "model"));
+        assertEquals(str(fake.bodies.get(2), "model"), str(fake.bodies.get(3), "model"));
         for (JsonObject body : fake.bodies) {
             assertFalse(body.toString().contains("scoring"));
             assertFalse(body.toString().contains("handLabels"));

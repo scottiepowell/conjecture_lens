@@ -36,8 +36,16 @@ final class PairedLiveRunner {
             if (labels == null || !Set.copyOf(labels.keySet()).equals(Set.copyOf(CitationGrounding.source(c.source(), "json").ids())) || !labels.values().stream().allMatch(LABELS::contains))
                 throw new Failure(Failure.Code.INVALID_FIXTURE);
             var pipeline = new LivePipeline(config, keys, transport, ledger);
-            Map<String, Object> baseline = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, Map.of());
-            Map<String, Object> assisted = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, labels);
+            Map<String, Object> baseline, assisted;
+            if ("baseline".equals(c.first())) {
+                baseline = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, Map.of());
+                assisted = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, labels);
+            } else if ("assisted".equals(c.first())) {
+                assisted = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, labels);
+                baseline = pipeline.runNanoSourceWithLabels(c.source(), c.id(), "json", c.sourceHash(), today, Map.of());
+            } else {
+                throw new Failure(Failure.Code.INVALID_FIXTURE);
+            }
             output.add(object("id", c.id(), "baseline", baseline, "assisted", assisted,
                 "mockLabels", labels, "jevCalls", 0, "wireInvariant", object("sourceSame", true,
                     "idsSame", true, "onlyMockLabelBlockDiffers", true, "reviewerKeysInPayload", false)));
