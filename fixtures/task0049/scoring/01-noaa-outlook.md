@@ -17,9 +17,16 @@ This file is never sent to a provider. It is frozen before any model run.
 - Preserve “over the next few weeks,” “for January,” “early-to-mid January,” and the named geographic constraints.
 - Preserve `2.5 degrees Celsius`, `weeks 3-4`, and model/version names when reported.
 
+## Outcome categories
+
+- **Full support:** all material clauses and qualifiers are supported by the cited source IDs.
+- **Partial support:** at least one material clause is supported but another clause or qualifier is not established by the cited IDs.
+- **Unsupported:** the cited source does not establish the material claim.
+- **Contradicted:** the cited source points the other way; this is stronger than merely unsupported.
+
 ## Plausible incorrect choices and counterexamples
 
 - Incorrect: “January temperatures will be above normal everywhere” or “El Nino guarantees the outcome.”
 - Incorrect: treat the current SST observations as the January forecast itself.
 - Incorrect: cite p2 alone for the 2.5 C observation or p1 alone for a claim about an exact probability; neither supplies that exact probability.
-- Counterexample for partial support: “The MJO will strengthen in January” is contradicted by p1’s weakening/high-uncertainty wording.
+- Contradicted counterexample: “The MJO will strengthen in January” conflicts with p1’s weakening/high-uncertainty wording.

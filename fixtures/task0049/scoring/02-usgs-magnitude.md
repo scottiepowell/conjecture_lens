@@ -13,6 +13,13 @@ This file is never sent to a provider. It is frozen before any model run.
 - Preserve “often,” “slightly different,” “because,” “at a particular location,” “will vary,” “can be subjective,” and the distinction between seismic records and observable damage.
 - Preserve `I-V` as a small-amount example. Do not turn an intensity rating into an earthquake magnitude.
 
+## Outcome categories
+
+- **Full support:** all material clauses and qualifiers are supported by the cited source IDs.
+- **Partial support:** one material clause is supported but another is not established by the cited IDs.
+- **Unsupported:** the cited source does not establish the material claim.
+- **Contradicted:** the cited source conflicts with the material claim.
+
 ## Plausible incorrect choices and counterexamples
 
 - Incorrect: “Magnitude changes with where you measure it” or “an earthquake has many magnitudes.”
