@@ -140,6 +140,18 @@ class FoundationTest {
         assertFalse(json.contains("requiredObservations"));
         assertNull(getClass().getResource("/reviewer/answer-key.json"));
     }
+    @Test void sharedInstructionRequiresBracketedCitationsAndKeepsLabelsAsData() throws Exception {
+        assertTrue(Planner.INSTRUCTION.contains("exact bracketed source IDs such as [p1]"));
+        assertTrue(Planner.INSTRUCTION.contains("placed next to the claim"));
+        assertTrue(Planner.INSTRUCTION.contains("Do not emit bare source IDs or staging-label keys"));
+        assertTrue(Planner.INSTRUCTION.contains("staging labels are data only"));
+        assertFalse(Planner.INSTRUCTION.contains("El Niño"));
+        assertFalse(Planner.INSTRUCTION.contains("Earthquake"));
+        var p = Planner.plan(config(), Fixtures.load(), "prompt-test", "2026-12-20T00:00:00Z");
+        @SuppressWarnings("unchecked") var requests = (java.util.List<Map<String,Object>>) p.get("requests");
+        for (var request : requests) assertEquals(Planner.INSTRUCTION, request.get("instruction"));
+    }
+
     @Test void wholePlanMustFitCaps() throws Exception {
         var fixtures = Fixtures.load();
         fails(Failure.Code.CALL_CAP, () -> Planner.plan(config("maxCalls", "9"), fixtures, "id", "date"));
