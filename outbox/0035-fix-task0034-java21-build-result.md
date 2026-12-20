@@ -42,3 +42,5 @@ There were no Jev or Nano calls, credential changes, journal changes, or merges.
 ## What is needed
 
 On AlmaLinux 10, the supported development package to request is `java-21-openjdk-devel` (the JDK package corresponding to the installed `java-21-openjdk` runtime). Install it in the controller's approved user or image setup, or provide a repo-approved user-local Java 21 JDK. This task stopped before any system-wide install or privileged change. After a JDK is supplied, set `JAVA_HOME` only for the build process to that JDK, prepend its `bin` to `PATH`, rerun the clean Maven test, then run the fake packaged CLI. No project Java target or global default needs to change.
+
+The local `dnf repoquery` check could not enumerate repositories because the configured Tailscale repository has a missing signing key (`repomd.xml GPG signature verification error`). No package installation was attempted. The package name above is the AlmaLinux/RHEL Java 21 development package corresponding to this runtime; the controller administrator should verify its exact repository version before installing.
