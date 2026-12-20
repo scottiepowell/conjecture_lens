@@ -50,4 +50,4 @@ The requested LF/form-feed vertical-whitespace test was added. On the prior PR #
 
 All Java `\\R` separators (`\\n`, `\\r\\n`, `\\r`, NEL, U+2028, U+2029) are exercised and remain detached. Same-line `First. [p1]` remains valid; bare, missing, unknown, malformed, and semantic-unverified behavior remains covered.
 
-Follow-up validation: Java 21 `mvn clean verify` passed **156 tests**, with 0 failures and 0 skipped. The four frozen Task 0044 responses replayed byte-for-byte through the packaged CLI with the same results. Commit: `PENDING`. PR #20 remains draft and unmerged.
+Follow-up validation: Java 21 `mvn clean verify` passed **156 tests**, with 0 failures and 0 skipped. The four frozen Task 0044 responses replayed byte-for-byte through the packaged CLI with the same results. Commit: `b2c5b0f`. PR #20 remains draft and unmerged.
