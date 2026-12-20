@@ -29,6 +29,7 @@ public final class Main {
                 out.println("jev-reconcile-uncharged JEV_JOURNAL SCOPE_FINGERPRINT ACCOUNT_KEY_SHA256 EVIDENCE.json (offline; append-only)");
                 out.println("jev-one-call-scope SCOPE_JOURNAL LEGACY_JOURNAL SCOPE_FINGERPRINT LEGACY_SHA256 --fake (offline smoke)");
                 out.println("jev-recovery-smoke JOURNAL --fake (offline; no network)");
+                out.println("jev-usgs-smoke CONFIG SOURCE SCOPE LEGACY SCOPE_FP LEGACY_SHA ATTEMPT SOURCE_SHA --fake|--authorize-live");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
                 out.println("paired-live-carry CONFIG SCOPE.properties MANIFEST.json --authorize-live (linked cumulative scope)");
@@ -69,6 +70,16 @@ public final class Main {
                      var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                     var result = PairedLiveRunner.run(cases, config, keys, transport, ledger, jevScope, today);
                     out.println(Json.encode(result));
+                }
+                return 0;
+            }
+            if (args.length == 10 && args[0].equals("jev-usgs-smoke")
+                    && (args[9].equals("--fake") || args[9].equals("--authorize-live"))) {
+                boolean fake = args[9].equals("--fake");
+                ProviderTransport transport = fake ? JevUsgsSmoke.fakeTransport() : new ProviderTransport.Https(30);
+                try (transport) {
+                    out.println(Json.encode(JevUsgsSmoke.run(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]),
+                        Path.of(args[4]), args[5], args[6], Path.of(args[7]), args[8], transport, fake)));
                 }
                 return 0;
             }
