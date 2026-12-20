@@ -38,7 +38,8 @@ function Invoke-ReviewSmoke([string]$example) {
         if ($page -notmatch 'attached IDs:') { throw "$example page did not show citation IDs." }
         if ($page -notmatch 'Evidence support:</strong> unverified') { throw "$example page did not show unverified support." }
         $post = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Method Post -Uri ($url + 'review') -Body @{ claim = '0'; judgment = 'fully-supported'; note = 'windows smoke' }
-        if ($post.StatusCode -ne 303) { throw "$example save returned $($post.StatusCode)." }
+        if ($post.StatusCode -notin @(200, 303)) { throw "$example save returned $($post.StatusCode)." }
+        if ($post.StatusCode -eq 200 -and $post.Content -notmatch 'fully-supported') { throw "$example save response did not show the saved judgment." }
     }
     finally {
         Stop-Process -Id $javaPid -Force -ErrorAction SilentlyContinue
