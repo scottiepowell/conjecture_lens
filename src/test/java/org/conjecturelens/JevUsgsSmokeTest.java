@@ -74,9 +74,17 @@ class JevUsgsSmokeTest {
     }
     @Test void responseOutsideLocalBoundIsRecordedAndBlocks() throws Exception {
         Path src=source(), legacy=legacy(), scope=temp.resolve("scope-over.jsonl"), attempt=temp.resolve("attempt-over.jsonl");
-        var result=JevUsgsSmoke.run(tempConfig(true), src, scope, legacy, fp(src, legacy), Fixtures.hash(Files.readAllBytes(legacy)), attempt, sourceHash(src),
+        Path config=tempConfig(true);
+        Files.writeString(config, Files.readString(config)
+            .replace("jevMaxInputTokens=32000", "jevMaxInputTokens=1000")
+            .replace("jevMaxInputTokensPerRun=32000", "jevMaxInputTokensPerRun=1000"));
+        var result=JevUsgsSmoke.run(config, src, scope, legacy, fp(src, legacy), Fixtures.hash(Files.readAllBytes(legacy)), attempt, sourceHash(src),
             responseTransport(200, responseBody("tokens", 2000, 0), "dec_over", null, null), true);
-        assertEquals("blocked-over-bound", result.get("status")); assertTrue(Files.readString(attempt).contains("\"overBound\":true"));
+        assertEquals("blocked-over-bound", result.get("status"));
+        assertEquals(2000, result.get("inputTokens"));
+        assertTrue(Files.readString(attempt).contains("\"overBound\":true"));
+        assertThrows(Failure.class, () -> JevUsgsSmoke.run(config, src, scope, legacy, fp(src, legacy), Fixtures.hash(Files.readAllBytes(legacy)), attempt, sourceHash(src),
+            JevUsgsSmoke.fakeTransport(), true));
     }
     @Test void localBudgetBelowConservativeReservationStopsBeforeDispatch() throws Exception {
         Path src=source(), legacy=legacy(), scope=temp.resolve("scope-budget.jsonl"), attempt=temp.resolve("attempt-budget.jsonl");

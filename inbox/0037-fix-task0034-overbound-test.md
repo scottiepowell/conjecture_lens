@@ -1,0 +1,5 @@
+# Task 0037: Fix Task 0034 over-bound settlement test
+
+Date: 2026-12-20
+
+Continue from Task 0036 in Conjecture Lens. The official Java 21 JDK is installed. On Task 0034 commit `7d03755db28de70ba4e9a691c90984ad2b6a0997`, Maven compiled and the packaged fake USGS smoke passed, but `mvn clean verify` failed one of 147 tests in the over-bound assertion. Check current main and any existing fix before editing. Reproduce the failure with Maven on Java 21. Determine whether the assertion/fixture or the implementation is wrong; don't weaken the spend guard just to pass the test. If a confirmed Jev charge exceeds the reserved upper bound, the ledger must record the actual charge exactly once and block subsequent dispatch, including after restart. Preserve the one-call cap and the historical unresolved hold. Make the smallest fix, rerun `mvn clean verify` and the packaged USGS fake smoke, and record evidence in the outbox. Stop at a draft PR; no merge, real ledger or credential changes, or provider calls.
