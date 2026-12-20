@@ -66,6 +66,69 @@ final class CitationGroundingTest {
         assertEquals("unverified; ID validity does not establish semantic support", wrong.get("claimSupport"));
     }
 
+    @Test void trailingCitationAfterSentencePunctuationStaysWithItsClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Magnitude is size.\"},{\"id\":\"p2\",\"text\":\"Intensity is shaking.\"},{\"id\":\"p3\",\"text\":\"One event can have many intensities.\"}]}";
+        String response = "- Magnitude describes size. [p1]\n- Intensity describes shaking. [p2]\n- One event can have many intensities. [p3]";
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("p1", "p2", "p3"), audit.get("citedIds"));
+        assertEquals(List.of(), audit.get("uncitedClaims"));
+        assertTrue((Boolean) audit.get("valid"));
+    }
+
+    @Test void trailingCitationCannotBleedAcrossLineBoundary() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
+        assertEquals(List.of("Second without a citation."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void detachedCitationCannotSatisfyClaimsAcrossVerticalWhitespace() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        for (String boundary : List.of(String.valueOf((char) 0x0B), "\f")) {
+            var audit = CitationGrounding.audit(source, "json", "First." + boundary + "[p1]" + boundary + "Second.");
+            assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
+            assertFalse((Boolean) audit.get("valid"));
+        }
+    }
+
+    @Test void verticalWhitespaceAtBoundaryIsNotSameLineCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First." + ((char) 0x0B) + "[p1]" + ((char) 0x0B));
+        assertEquals(List.of("First."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void detachedCitationOnNextLineDoesNotSatisfyEitherClaimLf() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First.\n\n[p1]\nSecond.");
+        assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void detachedCitationOnNextLineDoesNotSatisfyEitherClaimCrLf() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First.\r\n\r\n[p1]\r\nSecond.");
+        assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void allJavaLineSeparatorsKeepDetachedCitationDetached() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        for (String boundary : List.of("\n", "\r\n", "\r", "\u0085", "\u2028", "\u2029")) {
+            var audit = CitationGrounding.audit(source, "json", "First." + boundary + "[p1]" + boundary + "Second.");
+            assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"), boundary.codePoints().boxed().toList().toString());
+            assertFalse((Boolean) audit.get("valid"));
+        }
+    }
+
+    @Test void unknownTrailingCitationRemainsUnknown() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First. [p9]");
+        assertEquals(List.of("p9"), audit.get("unknownIds"));
+        assertEquals(List.of(), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void mixedValidAndBareOccurrencesKeepCitationAndBareSignalsSeparate() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"Cats are mammals.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "Cats are mammals [p1], as noted in p1.");
