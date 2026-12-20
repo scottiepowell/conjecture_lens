@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.conjecturelens.WireJson.*;
 
 final class CitationGroundingTest {
@@ -210,6 +212,31 @@ final class CitationGroundingTest {
         assertEquals(List.of(List.of("p1")),
             attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
         assertTrue((Boolean) CitationGrounding.audit(source, "json", "The report covers U.S. temperature [p1].").get("valid"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "  ", " \t "})
+    void UsAbbreviationConsumesCompleteWhitespaceBeforeLowercaseContinuation(String separator) {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers U.S. temperature.\"}]}";
+        String response = "The report covers U.S." + separator + "temperature [p1].";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of("p1")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"));
+    }
+
+    @Test void UsAbbreviationStillSplitsBeforeNonLowercaseAfterMultipleSpaces() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"The report covers the U.S.\"},{\"id\":\"p2\",\"text\":\"Temperatures rose.\"}]}";
+        for (String response : List.of(
+                "The report covers the U.S.  \u201cTemperatures rose\u201d [p2].",
+                "The report covers the U.S.  2027 outlook [p2].",
+                "The report covers the U.S.  Temperatures rose [p2].")) {
+            var attachments = CitationGrounding.claimAttachments(response);
+            assertEquals(List.of(List.of(), List.of("p2")),
+                attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList(), response);
+            assertEquals(List.of("The report covers the U.S."),
+                CitationGrounding.audit(source, "json", response).get("uncitedClaims"), response);
+        }
     }
 
     @Test void UsAbbreviationBeforeQuotedSentenceDoesNotBorrowFollowingCitation() {
