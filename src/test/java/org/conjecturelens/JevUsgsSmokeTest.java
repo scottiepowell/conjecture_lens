@@ -98,7 +98,7 @@ class JevUsgsSmokeTest {
     ProviderTransport responseTransport(int status, String body, String requestId, String tokensRemaining, String creditsRemaining) {
         return new ProviderTransport() {
             public String post(Endpoint endpoint, String credential, String id, String request, int timeoutSeconds) { return body; }
-            public Response send(Endpoint endpoint, String credential, String id, String request, int timeoutSeconds) { return new Response(status, body, requestId, null, tokensRemaining, creditsRemaining); }
+            public ProviderTransport.Response send(Endpoint endpoint, String credential, String id, String request, int timeoutSeconds) { return new ProviderTransport.Response(status, body, requestId, null, tokensRemaining, creditsRemaining); }
         };
     }
     Path tempConfig(boolean billing) throws Exception { Path p=temp.resolve(billing?"live-good.properties":"live-missing.properties"); var c=config(billing); StringBuilder b=new StringBuilder(); for(var e:c.fields.entrySet()) b.append(e.getKey()).append('=').append(e.getValue()).append('\n'); Files.writeString(p,b); Files.setPosixFilePermissions(p,PosixFilePermissions.fromString("rw-------")); return p; }
