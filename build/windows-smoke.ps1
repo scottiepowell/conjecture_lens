@@ -15,8 +15,8 @@ function Invoke-Launcher([string]$launcher, [string]$example) {
     $suffix = [guid]::NewGuid().ToString('N')
     $outLog = Join-Path $env:RUNNER_TEMP ("launcher-$suffix.out.log")
     $errLog = Join-Path $env:RUNNER_TEMP ("launcher-$suffix.err.log")
-    $args = @('-NoProfile', '-File', (Quote-ProcessArgument $launcher), '-Example', $example, '-NoBrowser', '-ReviewRoot', (Quote-ProcessArgument $reviewRoot))
-    $launcherProcess = Start-Process -FilePath 'pwsh' -ArgumentList $args -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
+    $launcherArgs = @('-NoProfile', '-File', (Quote-ProcessArgument $launcher), '-Example', $example, '-NoBrowser', '-ReviewRoot', (Quote-ProcessArgument $reviewRoot))
+    $launcherProcess = Start-Process -FilePath 'pwsh' -ArgumentList $launcherArgs -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
     if (-not $launcherProcess.WaitForExit(15000)) {
         $launcherProcess.Kill()
         throw "Launcher timed out for $example."
@@ -31,8 +31,8 @@ function Invoke-ReviewSmoke([string]$example) {
     $pidLine = $output | Where-Object { $_ -like 'PID=*' } | Select-Object -First 1
     if ($null -eq $urlLine -or $null -eq $pidLine) { throw "Launcher failed for ${example}: $($output -join ' ')" }
     $url = ($urlLine -replace '^URL=', '').Trim()
-    $pid = [int](($pidLine -replace '^PID=', '').Trim())
-    $reviewPids.Add($pid)
+    $javaPid = [int](($pidLine -replace '^PID=', '').Trim())
+    $reviewPids.Add($javaPid)
     try {
         $page = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri $url).Content
         if ($page -notmatch 'attached IDs:') { throw "$example page did not show citation IDs." }
@@ -41,22 +41,22 @@ function Invoke-ReviewSmoke([string]$example) {
         if ($post.StatusCode -ne 303) { throw "$example save returned $($post.StatusCode)." }
     }
     finally {
-        Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
-        & taskkill.exe /PID $pid /T /F 2>$null | Out-Null
+        Stop-Process -Id $javaPid -Force -ErrorAction SilentlyContinue
+        & taskkill.exe /PID $javaPid /T /F 2>$null | Out-Null
     }
     $output2 = Invoke-Launcher $launcher $example
     $url2Line = $output2 | Where-Object { $_ -like 'URL=http://127.0.0.1:*' } | Select-Object -First 1
     $pid2Line = $output2 | Where-Object { $_ -like 'PID=*' } | Select-Object -First 1
     if ($null -eq $url2Line -or $null -eq $pid2Line) { throw "Launcher restart failed for $example." }
-    $pid2 = [int](($pid2Line -replace '^PID=', '').Trim())
-    $reviewPids.Add($pid2)
+    $javaPid2 = [int](($pid2Line -replace '^PID=', '').Trim())
+    $reviewPids.Add($javaPid2)
     try {
         $page2 = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri (($url2Line -replace '^URL=', '').Trim())).Content
         if ($page2 -notmatch 'fully-supported' -or $page2 -notmatch 'windows smoke') { throw "$example rating did not reload." }
     }
     finally {
-        Stop-Process -Id $pid2 -Force -ErrorAction SilentlyContinue
-        & taskkill.exe /PID $pid2 /T /F 2>$null | Out-Null
+        Stop-Process -Id $javaPid2 -Force -ErrorAction SilentlyContinue
+        & taskkill.exe /PID $javaPid2 /T /F 2>$null | Out-Null
     }
     Write-Output "$example smoke passed"
 }
