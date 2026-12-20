@@ -97,18 +97,18 @@ final class CitationGrounding {
             "([.!?])\\h+((?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])(?:\\h*\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])*)",
             " $2$1");
         var separators = Pattern.compile("(?<=[.!?])\\h+|\\R+").matcher(normalized);
-        int start = 0; boolean previousHadCitation = false;
+        int start = 0; boolean previousHadCitation = false; boolean previousSeparatorWasLineBreak = false;
         while (separators.find()) {
             String claim = claimText(normalized.substring(start, separators.start()),
-                previousHadCitation && separators.group().matches("\\R+"));
+                previousHadCitation && previousSeparatorWasLineBreak);
             if (!claim.isEmpty() && !claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) {
                 result.add(claim);
                 previousHadCitation = CITATION.matcher(claim).find();
             }
+            previousSeparatorWasLineBreak = separators.group().matches("\\R+");
             start = separators.end();
         }
-        String claim = claimText(normalized.substring(start), previousHadCitation && start > 0 &&
-            normalized.substring(0, start).matches("(?s).*\\R+"));
+        String claim = claimText(normalized.substring(start), previousHadCitation && previousSeparatorWasLineBreak);
         if (!claim.isEmpty() && !claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+:)\\s*")) {
             result.add(claim);
         }

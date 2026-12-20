@@ -143,6 +143,26 @@ final class CitationGroundingTest {
             attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
     }
 
+    @Test void intermediateLineBreakContinuationIsNotAssignedToTheNextClaim() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"},{\"id\":\"p3\",\"text\":\"Third fact.\"}]}";
+        String response = "Claim one. [p1]\n[p2] Claim two. Claim three. [p3]";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of("p1"), List.of(), List.of("p3")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        var audit = CitationGrounding.audit(source, "json", response);
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void aLineBreakAfterOneClaimDoesNotSuppressTheNextClaimsOwnCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        String response = "Claim one. [p1]\nClaim two. [p2]";
+        var attachments = CitationGrounding.claimAttachments(response);
+        assertEquals(List.of(List.of("p1"), List.of("p2")),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertTrue((Boolean) CitationGrounding.audit(source, "json", response).get("valid"));
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
