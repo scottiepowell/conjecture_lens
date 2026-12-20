@@ -1,0 +1,5 @@
+# Task 0055 — Honor declared paired arm order
+
+Date: 2026-12-20
+
+Update existing draft PR #23 offline only. The manifest declares NOAA baseline-first and USGS assisted-first, but `runMockLabels` currently hard-codes baseline first for both. Make the Nano-only `paired-mock-labels` runner honor each case’s declared `first` value while keeping `baseline` and `assisted` report fields tied to their actual arms. Add a fake-transport regression through `Main.run` that checks all four captured requests in order: NOAA baseline, NOAA assisted, USGS assisted, USGS baseline. Verify captured request bodies differ only by the generic mock label block within each pair and reviewer scoring material never enters requests. Preserve missing/malformed-order rejection, the four-call cap, fail-closed budget checks, and no retries, Jev, or COUNT. Run Java 21 `mvn clean verify` and the packaged offline replay. Update the same draft PR and record the exact SHA and results. No real provider calls, live configuration or ledger changes, or merge.

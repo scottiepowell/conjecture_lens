@@ -10,6 +10,16 @@
     "tools": [],
     "tool_choice": "none"
   },
+  "order": [
+    {
+      "id": "01-noaa-outlook",
+      "first": "baseline"
+    },
+    {
+      "id": "02-usgs-magnitude",
+      "first": "assisted"
+    }
+  ],
   "cases": [
     {
       "id": "01-noaa-outlook",
