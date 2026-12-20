@@ -1,0 +1,1 @@
+NOAA's January 2027 outlook uses dynamical models, El Nino teleconnections, decadal trends, the MJO, and local SST and sea-ice anomalies [p1]. Dynamical and statistical guidance, including MLR, are combined in the forecast [p2].
