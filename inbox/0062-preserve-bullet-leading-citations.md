@@ -1,0 +1,5 @@
+# Task 0062 — Preserve bullet-leading citations
+
+Date: 2026-12-20
+
+Continue the offline citation checker follow-up on existing draft PR #24, reviewed head `f0cf4c83afe1632a08d4348d2bd9be9b63417ead`. Reproduce the new suppression bug: `- Claim one [p1].\\n- [p2] Claim two.` currently strips a valid citation at the start of a distinct bullet. Require exact attachments p1 and p2 and a valid public audit. Cover ordinary supported bullet markers and distinguish explicit bullet marker plus whitespace from a plain wrapped continuation (`Claim one. [p1]\\n[p2] Claim two. Claim three. [p3]`, which remains invalid with claim two uncited). Keep conservative handling of ambiguous plain wrapped lines, same-line groups, and strict ID validation. Add paired tests first, then the narrow fix. Run offline Java 21 clean verify and replay exact Task 0056 plus 0044/0048 controls, reporting head and result through inbox/outbox. Keep NOAA U.S. out of scope; leave PR draft/unmerged; no provider calls, spending, ledger, or live configuration changes.
