@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -118,27 +119,38 @@ final class CarryForwardBudget implements UsageLedger {
         JsonObject header = safeParse(lines.getFirst());
         if (!"header".equals(strSafe(header, "event")) || countSafe(header, "schemaVersion") != 1
                 || !expectedFingerprint.equals(strSafe(header, "configSha256"))) throw new Failure(Failure.Code.HALTED);
-        JsonObject pending = null; BigDecimal settled = BigDecimal.ZERO, held = BigDecimal.ZERO; int sequence = 0, dispatches = 0;
+        Map<String, String> pending = new HashMap<>();
+        BigDecimal settled = BigDecimal.ZERO, held = BigDecimal.ZERO; int sequence = 0, dispatches = 0;
         Set<String> ids = new HashSet<>();
         for (int i = 1; i < lines.size(); i++) {
             JsonObject event = safeParse(lines.get(i)); String kind = strSafe(event, "event");
             if ("reserve".equals(kind)) {
-                if (pending != null || countSafe(event, "sequence") != sequence + 1) throw new Failure(Failure.Code.HALTED);
+                if (countSafe(event, "sequence") != sequence + 1) throw new Failure(Failure.Code.HALTED);
                 String id = strSafe(event, "id"), provider = strSafe(event, "provider");
                 if (!ids.add(id) || !List.of("nano", "nano-count", "jev").contains(provider)
                         || numberSafe(event, "allowanceUsd").signum() < 0) throw new Failure(Failure.Code.HALTED);
-                pending = event; sequence++; dispatches++;
+                pending.put(id, provider); sequence++;
+                if ("nano".equals(provider) || "nano-count".equals(provider)) dispatches++;
             } else if ("settle".equals(kind)) {
-                if (pending == null || !strSafe(pending, "id").equals(strSafe(event, "id"))) throw new Failure(Failure.Code.HALTED);
-                BigDecimal cost = numberSafe(event, "estimatedUsd");
-                if (cost.signum() < 0 || cost.compareTo(numberSafe(pending, "allowanceUsd")) > 0
-                        || !event.has("usage") || !event.get("usage").isJsonObject()
-                        || !event.has("result") || !event.get("result").isJsonObject()) throw new Failure(Failure.Code.HALTED);
-                settled = settled.add(cost); pending = null;
+                String id = strSafe(event, "id"), provider = pending.remove(id);
+                if (provider == null) throw new Failure(Failure.Code.HALTED);
+                if ("nano".equals(provider) || "nano-count".equals(provider)) {
+                    BigDecimal cost = numberSafe(event, "estimatedUsd");
+                    if (cost.signum() < 0 || cost.compareTo(numberSafe(findReserve(lines, id), "allowanceUsd")) > 0
+                            || !event.has("usage") || !event.get("usage").isJsonObject()
+                            || !event.has("result") || !event.get("result").isJsonObject()) throw new Failure(Failure.Code.HALTED);
+                    settled = settled.add(cost);
+                }
             } else throw new Failure(Failure.Code.HALTED);
         }
-        if (pending != null) held = numberSafe(pending, "allowanceUsd");
+        for (var entry : pending.entrySet()) if ("nano".equals(entry.getValue()) || "nano-count".equals(entry.getValue())) {
+            for (String line : lines) { JsonObject e = safeParse(line); if ("reserve".equals(strSafe(e, "event")) && entry.getKey().equals(strSafe(e, "id"))) { held = held.add(numberSafe(e, "allowanceUsd")); break; } }
+        }
         return new Prior(path.toString(), strSafe(header, "configSha256"), settled, held, dispatches);
+    }
+    private static JsonObject findReserve(List<String> lines, String id) {
+        for (String line : lines) { JsonObject e = safeParse(line); if ("reserve".equals(strSafe(e, "event")) && id.equals(strSafe(e, "id"))) return e; }
+        throw new Failure(Failure.Code.HALTED);
     }
 
     static CarryForwardBudget open(Path directory, Snapshot prior, BigDecimal allowance, int maxNewCalls) throws IOException {
