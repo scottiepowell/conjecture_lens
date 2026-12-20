@@ -82,6 +82,22 @@ final class CitationGroundingTest {
         assertFalse((Boolean) audit.get("valid"));
     }
 
+    @Test void detachedCitationCannotSatisfyClaimsAcrossVerticalWhitespace() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        for (String boundary : List.of(String.valueOf((char) 0x0B), "\f")) {
+            var audit = CitationGrounding.audit(source, "json", "First." + boundary + "[p1]" + boundary + "Second.");
+            assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
+            assertFalse((Boolean) audit.get("valid"));
+        }
+    }
+
+    @Test void verticalWhitespaceAtBoundaryIsNotSameLineCitation() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "First." + ((char) 0x0B) + "[p1]" + ((char) 0x0B));
+        assertEquals(List.of("First."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
     @Test void detachedCitationOnNextLineDoesNotSatisfyEitherClaimLf() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First.\n\n[p1]\nSecond.");
@@ -94,6 +110,15 @@ final class CitationGroundingTest {
         var audit = CitationGrounding.audit(source, "json", "First.\r\n\r\n[p1]\r\nSecond.");
         assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"));
         assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void allJavaLineSeparatorsKeepDetachedCitationDetached() {
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"}]}";
+        for (String boundary : List.of("\n", "\r\n", "\r", "\u0085", "\u2028", "\u2029")) {
+            var audit = CitationGrounding.audit(source, "json", "First." + boundary + "[p1]" + boundary + "Second.");
+            assertEquals(List.of("First.", "Second."), audit.get("uncitedClaims"), boundary.codePoints().boxed().toList().toString());
+            assertFalse((Boolean) audit.get("valid"));
+        }
     }
 
     @Test void unknownTrailingCitationRemainsUnknown() {

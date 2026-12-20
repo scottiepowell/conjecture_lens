@@ -41,3 +41,13 @@ All four retained the same three cited IDs, with zero unknown IDs and zero malfo
 The first draft used `\\s+`, which could consume a line break. It now uses horizontal whitespace only (`[^\\S\\r\\n]`) and permits an optional CR before the line end. Added LF and CRLF regressions for `First.\\n\\n[p1]\\nSecond.` and its CRLF equivalent; the detached citation is not credited to either neighboring claim. The standalone-token filter was narrowed so a one-word sentence such as `First.` remains a claim rather than being mistaken for an ID label.
 
 Follow-up validation: Java 21 `mvn clean verify` passed **153 tests**, with 0 failures and 0 skipped. The four frozen Task 0044 answers were replayed byte-for-byte again through the packaged CLI with the same before/after outcomes above. Draft PR #20 remains open and unmerged.
+
+## Review follow-up 2
+
+The normalization now uses Java `\\h` for all same-line spacing: before the citation, after `ID:`, and in the end-of-line lookahead. It cannot consume LF, CRLF, CR, NEL, line separator, paragraph separator, vertical tab, or form feed.
+
+The requested LF/form-feed vertical-whitespace test was added. On the prior PR #20 code, that exact two-sided form passed because the existing lookahead already rejected a citation followed by `Second.`; it did not reproduce a failure by itself. A stronger regression with vertical whitespace at the physical end (`First.\\u000B[p1]\\u000B`) failed before the production change and now passes, proving the previous `[^^S\\r\\n]` class could incorrectly normalize vertical whitespace. The exact requested test remains in the suite, along with LF and CRLF blank-line cases.
+
+All Java `\\R` separators (`\\n`, `\\r\\n`, `\\r`, NEL, U+2028, U+2029) are exercised and remain detached. Same-line `First. [p1]` remains valid; bare, missing, unknown, malformed, and semantic-unverified behavior remains covered.
+
+Follow-up validation: Java 21 `mvn clean verify` passed **156 tests**, with 0 failures and 0 skipped. The four frozen Task 0044 responses replayed byte-for-byte through the packaged CLI with the same results. Commit: `PENDING`. PR #20 remains draft and unmerged.
