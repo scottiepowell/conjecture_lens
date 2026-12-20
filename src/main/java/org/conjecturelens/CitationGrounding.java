@@ -89,7 +89,13 @@ final class CitationGrounding {
 
     private static List<String> claims(String response) {
         var result = new ArrayList<String>();
-        for (String part : response.split("(?<=[.!?])\\s+|\\R+")) {
+        // A model may put the citation after the sentence terminator ("claim. [p1]").
+        // Move only that end-of-line citation before the terminator so it remains part
+        // of the same claim. The line/paragraph boundary is retained, preventing bleed.
+        String normalized = response.replaceAll(
+            "(?m)([.!?])\\s+(\\[(?:ID:\\s*)?[A-Za-z0-9_.-]+\\])(?=\\s*(?:$|\\R|[-*•]))",
+            " $2$1");
+        for (String part : normalized.split("(?<=[.!?])\\s+|\\R+")) {
             String claim = part.trim();
             if (claim.isEmpty() || claim.matches("[-*•]?\\s*(?:\\[[^]]+\\]|[A-Za-z0-9_.-]+)\\s*:?")) continue;
             result.add(claim);
