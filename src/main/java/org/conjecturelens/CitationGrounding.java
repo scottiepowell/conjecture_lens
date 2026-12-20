@@ -94,7 +94,7 @@ final class CitationGrounding {
         // separated by horizontal whitespace before the terminator. Because \h is
         // horizontal whitespace, line and paragraph boundaries remain hard stops.
         String normalized = response.replaceAll(
-            "([.!?])\\h+(\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])",
+            "([.!?])\\h+((?:\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])(?:\\h*\\[(?:ID:\\h*)?[A-Za-z0-9_.-]+\\])*)",
             " $2$1");
         for (String part : normalized.split("(?<=[.!?])\\s+|\\R+")) {
             String claim = part.trim();

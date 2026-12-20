@@ -94,6 +94,35 @@ final class CitationGroundingTest {
         assertFalse((Boolean) audit.get("valid"));
     }
 
+    @Test void sameLineTrailingCitationGroupStaysWithThePrecedingClaim() {
+        var attachments = CitationGrounding.claimAttachments("Claim one. [p1] [p2] Claim two.");
+        assertEquals(List.of(List.of("p1", "p2")),
+            attachments.stream().filter(a -> !a.ids().isEmpty()).map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertEquals(List.of("Claim two."), attachments.stream().filter(a -> a.ids().isEmpty())
+            .map(CitationGrounding.ClaimAttachment::claim).toList());
+        String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First fact.\"},{\"id\":\"p2\",\"text\":\"Second fact.\"}]}";
+        var audit = CitationGrounding.audit(source, "json", "Claim one. [p1] [p2] Claim two.");
+        assertEquals(List.of("Claim two."), audit.get("uncitedClaims"));
+        assertFalse((Boolean) audit.get("valid"));
+    }
+
+    @Test void groupedTrailingCitationsSupportAdjacentBracketsAndFollowingClaim() {
+        var attachments = CitationGrounding.claimAttachments("Claim one. [p1][p2] Claim two. [p3]");
+        assertEquals(List.of(List.of("p1", "p2"), List.of("p3")),
+            attachments.stream().filter(a -> !a.ids().isEmpty()).map(CitationGrounding.ClaimAttachment::ids).toList());
+        assertEquals(List.of("Claim one [p1][p2].", "Claim two [p3]."),
+            attachments.stream().map(CitationGrounding.ClaimAttachment::claim).toList());
+    }
+
+    @Test void citationGroupDoesNotCrossCrLfOrVerticalWhitespace() {
+        for (String boundary : List.of("\r\n", String.valueOf((char) 0x0B), "\f")) {
+            var attachments = CitationGrounding.claimAttachments("Claim one. [p1]" + boundary + "[p2] Claim two.");
+            assertEquals(List.of("p1"), attachments.get(0).ids(), boundary.codePoints().boxed().toList().toString());
+            assertFalse(attachments.get(1).ids().contains("p1"));
+            assertFalse(attachments.get(0).ids().contains("p2"));
+        }
+    }
+
     @Test void trailingCitationCannotBleedAcrossLineBoundary() {
         String source = "{\"paragraphs\":[{\"id\":\"p1\",\"text\":\"First.\"},{\"id\":\"p2\",\"text\":\"Second.\"}]}";
         var audit = CitationGrounding.audit(source, "json", "First. [p1]\nSecond without a citation.");
