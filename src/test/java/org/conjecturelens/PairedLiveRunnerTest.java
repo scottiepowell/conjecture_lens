@@ -2,7 +2,9 @@ package org.conjecturelens;
 
 import static org.junit.jupiter.api.Assertions.*;
 import com.google.gson.JsonObject;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -18,6 +20,75 @@ import static org.conjecturelens.ProviderTransport.Endpoint;
 import static org.conjecturelens.WireJson.*;
 
 final class PairedLiveRunnerTest {
+    @Test void task0054LiveEntryPointRequiresOrderAndRunsCorrectedManifestInDeclaredOrder() throws Exception {
+        Path temp = Files.createTempDirectory("task0054-manifest-");
+        LiveConfig config = config(temp);
+        Path configPath = temp.resolve("live.properties");
+        StringBuilder configText = new StringBuilder();
+        for (var e : config.fields.entrySet()) configText.append(e.getKey()).append('=').append(e.getValue()).append('\n');
+        Files.writeString(configPath, configText); Files.setPosixFilePermissions(configPath, PosixFilePermissions.fromString("rw-------"));
+        Path nanoOne = nanoHistory(temp.resolve("nano-one.jsonl"), "a", new BigDecimal("0.00019800"));
+        Path nanoTwo = nanoHistory(temp.resolve("nano-two.jsonl"), "b", new BigDecimal("0.00062480"));
+        Path plan = temp.resolve("scope.properties");
+        Files.writeString(plan, "priorJournal1=" + nanoOne + "\npriorFingerprint1=" + "a".repeat(64)
+            + "\npriorJournal2=" + nanoTwo + "\npriorFingerprint2=" + "b".repeat(64)
+            + "\nscopeLedger=" + temp.resolve("nano-scope") + "\ncumulativeCapUsd=0.50\nnanoAllowanceUsd=0.00290\nmaxNewCalls=4\n");
+        Files.setPosixFilePermissions(plan, PosixFilePermissions.fromString("rw-------"));
+
+        JsonObject withoutOrder = parse(Files.readString(Path.of("fixtures/task0049/manifest.json")));
+        withoutOrder.remove("order");
+        Path missing = temp.resolve("missing-order.json"); Files.writeString(missing, withoutOrder.toString());
+        var failedOut = new ByteArrayOutputStream(); var failedErr = new ByteArrayOutputStream(); var failedFake = new Fake();
+        int failed = Main.run(new String[]{"paired-mock-labels", configPath.toString(), plan.toString(), missing.toString(),
+            "fixtures/task0049/mock-labels.json", "--authorize-live"}, new PrintStream(failedOut), new PrintStream(failedErr), failedFake);
+        assertEquals(2, failed);
+        assertTrue(failedFake.endpoints.isEmpty());
+
+        var fake = new Fake(); var out = new ByteArrayOutputStream(); var err = new ByteArrayOutputStream();
+        int code = Main.run(new String[]{"paired-mock-labels", configPath.toString(), plan.toString(),
+            "fixtures/task0049/manifest.json", "fixtures/task0049/mock-labels.json", "--authorize-live"},
+            new PrintStream(out), new PrintStream(err), fake);
+        assertEquals(0, code, err.toString());
+        JsonObject report = parse(out.toString());
+        assertEquals("mock-label-pilot", str(report, "status"));
+        assertEquals(List.of("01-noaa-outlook", "02-usgs-magnitude"),
+            report.getAsJsonArray("cases").asList().stream().map(e -> str(e.getAsJsonObject(), "id")).toList());
+        assertEquals(4, fake.endpoints.size());
+        assertTrue(fake.endpoints.stream().allMatch(e -> e == Endpoint.NANO));
+        assertFalse(report.get("reviewerKeysInPayload").getAsBoolean());
+        for (JsonObject body : fake.bodies) {
+            assertFalse(body.toString().contains("scoring"));
+            assertFalse(body.toString().contains("handLabels"));
+            assertFalse(body.has("stagingLabels"));
+        }
+        var exhaustedFake = new Fake(); var exhaustedErr = new ByteArrayOutputStream();
+        int exhausted = Main.run(new String[]{"paired-mock-labels", configPath.toString(), plan.toString(),
+            "fixtures/task0049/manifest.json", "fixtures/task0049/mock-labels.json", "--authorize-live"},
+            new PrintStream(new ByteArrayOutputStream()), new PrintStream(exhaustedErr), exhaustedFake);
+        assertEquals(2, exhausted);
+        assertTrue(exhaustedErr.toString().contains("CALL_CAP"));
+        assertTrue(exhaustedFake.endpoints.isEmpty());
+    }
+
+    @Test void task0054RejectsMalformedOrderAndSchemaWithoutDispatch() throws Exception {
+        JsonObject base = parse(Files.readString(Path.of("fixtures/task0049/manifest.json")));
+        for (JsonObject bad : List.of(
+                order(base, "01-noaa-outlook", "baseline", "01-noaa-outlook", "baseline"),
+                order(base, "01-noaa-outlook", "baseline", "missing", "assisted"),
+                order(base, "01-noaa-outlook", "other", "02-usgs-magnitude", "assisted"))) {
+            Path file = Files.createTempFile("task0054-bad-order-", ".json"); Files.writeString(file, bad.toString());
+            assertThrows(Failure.class, () -> PairedLiveRunner.readCases(file));
+        }
+    }
+
+    private static JsonObject order(JsonObject original, String id1, String first1, String id2, String first2) {
+        JsonObject copy = parse(original.toString());
+        var values = new com.google.gson.JsonArray();
+        values.add(parse(Json.encode(Fixtures.object("id", id1, "first", first1))));
+        values.add(parse(Json.encode(Fixtures.object("id", id2, "first", first2))));
+        copy.add("order", values); return copy;
+    }
+
     @Test void fakeLiveEntryPointSendsTypedJevQuestionsAndOnlyLabelsDifferOnNano() throws Exception {
         Path temp = Files.createTempDirectory("task0016-live-");
         LiveConfig config = config(temp); LiveKeys keys = LiveKeys.read(config);

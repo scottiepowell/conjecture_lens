@@ -59,18 +59,42 @@ final class PairedLiveRunner {
     record Case(String id, String source, String sourceHash, String first, Map<String, String> handLabels) {}
 
     static List<Case> readCases(Path manifest) throws IOException {
-        JsonObject root = parse(Files.readString(manifest)); JsonArray cases = root.getAsJsonArray("cases");
-        JsonArray order = root.getAsJsonArray("order"); if (cases == null || order == null || cases.size() != 2 || order.size() != 2) bad();
-        var first = new LinkedHashMap<String, String>();
-        for (var item : order) { JsonObject o = item.getAsJsonObject(); first.put(str(o, "id"), str(o, "first")); }
-        var result = new ArrayList<Case>();
+        JsonObject root = parse(Files.readString(manifest));
+        if (count(root, "schemaVersion") != 1 || !"labeled-json".equals(str(root, "sourceFormat"))
+                || str(root, "nanoModel").isBlank() || str(root, "promptVersion").isBlank()) bad();
+        JsonObject settings = obj(root, "settings");
+        if (count(settings, "max_output_tokens") <= 0 || !"false".equals(settings.get("store").getAsString())
+                || !"false".equals(settings.get("stream").getAsString())
+                || !settings.getAsJsonArray("tools").isEmpty() || !"none".equals(str(settings, "tool_choice"))) bad();
+        JsonArray cases = root.getAsJsonArray("cases"), order = root.getAsJsonArray("order");
+        if (cases == null || order == null || cases.size() != 2 || order.size() != cases.size()) bad();
+
+        var byId = new LinkedHashMap<String, Case>();
         for (var item : cases) {
-            JsonObject o = item.getAsJsonObject(); String id = str(o, "id"); Path sourcePath = Path.of(str(o, "source")).toAbsolutePath().normalize();
+            if (!item.isJsonObject()) bad();
+            JsonObject o = item.getAsJsonObject(); String id = str(o, "id");
+            if (id.isBlank() || byId.containsKey(id)) bad();
+            Path sourcePath = Path.of(str(o, "source")).toAbsolutePath().normalize();
             LiveKeys.noSymlinks(sourcePath); if (!Files.isRegularFile(sourcePath)) throw new Failure(Failure.Code.INVALID_FIXTURE);
             String source = Files.readString(sourcePath); var index = CitationGrounding.source(source, "json");
-            result.add(new Case(id, source, Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)), first.get(id), stringMap(obj(o, "handLabels"))));
-            if (index.ids().isEmpty() || !first.containsKey(id)) bad();
+            if (index.ids().isEmpty()) bad();
+            if (o.has("sourceSha256")
+                    && !Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)).equals(str(o, "sourceSha256"))) bad();
+            Map<String, String> handLabels = stringMap(obj(o, "handLabels"));
+            if (!handLabels.keySet().equals(Set.copyOf(index.ids())) || !handLabels.values().stream().allMatch(LABELS::contains)) bad();
+            String sourceHash = o.has("sourceSha256") ? str(o, "sourceSha256")
+                : Fixtures.hash(source.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            byId.put(id, new Case(id, source, sourceHash, null, handLabels));
         }
+
+        var result = new ArrayList<Case>(); var seenOrder = new java.util.HashSet<String>();
+        for (var item : order) {
+            if (!item.isJsonObject()) bad();
+            JsonObject o = item.getAsJsonObject(); String id = str(o, "id"), first = str(o, "first");
+            if (!seenOrder.add(id) || !Set.of("baseline", "assisted").contains(first) || !byId.containsKey(id)) bad();
+            result.add(new Case(id, byId.get(id).source(), byId.get(id).sourceHash(), first, byId.get(id).handLabels()));
+        }
+        if (!seenOrder.equals(byId.keySet())) bad();
         return result;
     }
 
