@@ -12,4 +12,4 @@ PR #22 was verified at head `676e80ea1aa1a7f92ef9df3273b4dd43e019e81e`, open and
 - Packaged `paired-offline` replay of both cases: `offline-paired`, `liveCalls=0`, `networkCalls=0`, `reviewerKeysInPayload=false`; both arm invariants report `onlyStagingLabelDiffers=true`.
 - No source text, labels, provider payloads, production code, credentials, costs, budgets, journals, or live settings changed.
 
-Final commit: `54e09c0` plus the focused key update commit below. PR #22 remains open and unmerged.
+Prompt commit: `54e09c0`; focused key/result commit: `bd0380d`. PR #22 remains open and unmerged.
