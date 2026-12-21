@@ -23,6 +23,7 @@ import java.util.concurrent.Executors;
 /** Opt-in local selector for the fixed Task 0076 evidence-review cases. */
 final class PilotReviewScreen implements AutoCloseable {
     private static final List<String> JUDGMENTS = List.of("fully-supported", "partly-supported", "unsupported");
+    private static final String MARKER = ".pilot-manifest.json";
     private static final List<Spec> SPECS = List.of(
         new Spec("noaa", "NOAA", "fixtures/task0049/sources/01-noaa-outlook/labeled.json", "fixtures/task0076/pilot-responses/noaa.txt"),
         new Spec("usgs", "USGS", "fixtures/task0049/sources/02-usgs-magnitude/labeled.json", "fixtures/task0076/pilot-responses/usgs.txt"),
@@ -43,6 +44,20 @@ final class PilotReviewScreen implements AutoCloseable {
     }
 
     static PilotReviewScreen open(Path reviewRoot, int port) throws IOException {
+        Map<String, ReviewCase> cases = loadCases();
+        Path store = reviewRoot.toAbsolutePath().normalize();
+        initializeFresh(store, cases);
+        return new PilotReviewScreen(store, cases, port);
+    }
+
+    static PilotReviewScreen resume(Path reviewRoot, int port) throws IOException {
+        Map<String, ReviewCase> cases = loadCases();
+        Path store = reviewRoot.toAbsolutePath().normalize();
+        validateResume(store, cases);
+        return new PilotReviewScreen(store, cases, port);
+    }
+
+    private static Map<String, ReviewCase> loadCases() throws IOException {
         Path root = Path.of("").toAbsolutePath().normalize();
         Map<String, ReviewCase> cases = new LinkedHashMap<>();
         for (Spec spec : SPECS) {
@@ -56,18 +71,53 @@ final class PilotReviewScreen implements AutoCloseable {
             String sourceText = Files.readString(source);
             String responseText = Files.readString(response);
             var parsed = CitationGrounding.source(sourceText, "json");
-            cases.put(spec.slug(), new ReviewCase(spec.slug(), spec.label(), answerId(sourceText, responseText), parsed,
-                CitationGrounding.claimAttachments(responseText)));
+            cases.put(spec.slug(), new ReviewCase(spec.slug(), spec.label(), answerId(sourceText, responseText),
+                sha256(sourceText), sha256(responseText), parsed, CitationGrounding.claimAttachments(responseText)));
         }
-        Path store = reviewRoot.toAbsolutePath().normalize();
+        return cases;
+    }
+
+    private static void initializeFresh(Path store, Map<String, ReviewCase> cases) throws IOException {
         if (Files.exists(store) && !Files.isDirectory(store, LinkOption.NOFOLLOW_LINKS)) throw new IOException("pilot review root is not a directory");
-        if (Files.isDirectory(store, LinkOption.NOFOLLOW_LINKS)) {
+        if (Files.exists(store)) {
             try (var entries = Files.list(store)) {
                 if (entries.findAny().isPresent()) throw new IOException("pilot review root must be empty");
             }
-        }
-        return new PilotReviewScreen(store, cases, port);
+        } else Files.createDirectories(store);
+        Files.writeString(store.resolve(MARKER), marker(cases), StandardCharsets.UTF_8);
     }
+
+    private static void validateResume(Path store, Map<String, ReviewCase> cases) throws IOException {
+        if (!Files.isDirectory(store, LinkOption.NOFOLLOW_LINKS)) throw new IOException("pilot resume root is not a directory");
+        Path marker = store.resolve(MARKER);
+        if (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)) throw new IOException("pilot resume marker is missing or symlinked");
+        try {
+            var object = WireJson.parse(Files.readString(marker));
+            if (!object.keySet().equals(java.util.Set.of("version", "cases")) || WireJson.count(object, "version") != 1 || !object.get("cases").isJsonArray()) throw new IOException("pilot resume marker is invalid");
+            var entries = object.getAsJsonArray("cases");
+            if (entries.size() != cases.size()) throw new IOException("pilot resume marker has unexpected cases");
+            int index = 0;
+            for (var element : entries) {
+                if (!element.isJsonObject()) throw new IOException("pilot resume case is invalid");
+                var row = element.getAsJsonObject();
+                if (!row.keySet().equals(java.util.Set.of("slug", "label", "source", "response", "answerId", "sourceHash", "responseHash"))) throw new IOException("pilot resume case identity is invalid");
+                ReviewCase expected = cases.values().stream().toList().get(index++);
+                if (!WireJson.str(row, "slug").equals(expected.slug()) || !WireJson.str(row, "label").equals(expected.label())
+                        || !WireJson.str(row, "source").equals(specFor(expected.slug()).source()) || !WireJson.str(row, "response").equals(specFor(expected.slug()).response())
+                        || !WireJson.str(row, "answerId").equals(expected.answerId()) || !WireJson.str(row, "sourceHash").equals(expected.sourceHash()) || !WireJson.str(row, "responseHash").equals(expected.responseHash())) throw new IOException("pilot resume fixture identity does not match");
+            }
+        } catch (RuntimeException e) { throw new IOException("pilot resume marker is invalid", e); }
+        var allowed = new java.util.HashSet<>(List.of(MARKER, "noaa.tsv", "usgs.tsv", "handwritten.tsv"));
+        try (var entries = Files.list(store)) {
+            for (Path entry : entries.toList()) {
+                if (!allowed.contains(entry.getFileName().toString()) || Files.isSymbolicLink(entry) || !Files.isRegularFile(entry, LinkOption.NOFOLLOW_LINKS)) throw new IOException("pilot resume contains unexpected or symlinked content");
+                if (!entry.getFileName().toString().equals(MARKER) && readStore(entry).corrupt()) throw new IOException("pilot resume contains a corrupt review store");
+            }
+        }
+    }
+
+    private static Spec specFor(String slug) { return SPECS.stream().filter(spec -> spec.slug().equals(slug)).findFirst().orElseThrow(() -> new IllegalStateException("unknown fixed case")); }
+    private static String marker(Map<String, ReviewCase> cases) { return Json.encode(Fixtures.object("version", 1, "cases", cases.values().stream().map(c -> Fixtures.object("slug", c.slug(), "label", c.label(), "source", specFor(c.slug()).source(), "response", specFor(c.slug()).response(), "answerId", c.answerId(), "sourceHash", c.sourceHash(), "responseHash", c.responseHash())).toList())) + "\n"; }
 
     void start() { server.start(); }
     String url() { return "http://127.0.0.1:" + server.getAddress().getPort() + "/?case=noaa"; }
@@ -134,7 +184,7 @@ final class PilotReviewScreen implements AutoCloseable {
         return html.append("</body></html>").toString();
     }
 
-    private StoreState readStore(Path store) {
+    private static StoreState readStore(Path store) {
         if (!Files.exists(store)) return new StoreState(new LinkedHashMap<>(), false, "");
         if (!Files.isRegularFile(store, LinkOption.NOFOLLOW_LINKS)) return new StoreState(new LinkedHashMap<>(), true, "Review store is not a regular file.");
         Map<String, Map<String, String>> all = new LinkedHashMap<>();
@@ -176,6 +226,6 @@ final class PilotReviewScreen implements AutoCloseable {
     @Override public void close() { server.stop(0); }
 
     private record Spec(String slug, String label, String source, String response) {}
-    private record ReviewCase(String slug, String label, String answerId, CitationGrounding.Source source, List<CitationGrounding.ClaimAttachment> claims) {}
+    private record ReviewCase(String slug, String label, String answerId, String sourceHash, String responseHash, CitationGrounding.Source source, List<CitationGrounding.ClaimAttachment> claims) {}
     private record StoreState(Map<String, Map<String, String>> reviews, boolean corrupt, String warning) {}
 }
