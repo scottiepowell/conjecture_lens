@@ -24,4 +24,6 @@ Run `mvn -B -DskipTests package`, create a new directory with `mktemp -d`, and s
 
 ## Draft PR
 
-A separate draft PR will contain this task on `codex/task0082-mobile-pilot`, based on PR #33 head `3dc3d5741b26d6f2150077cb5ed10b68706b86d2`. Final branch SHA and remote equality are recorded after publication. No reviewer results were invented.
+Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/34
+
+Branch: `codex/task0082-mobile-pilot`, based on PR #33 head `3dc3d5741b26d6f2150077cb5ed10b68706d2`. Final branch SHA: `efd4dde6430e0470003ee0d21043ac52c4c81b6f`; it matches the configured origin branch. No reviewer results were invented.
