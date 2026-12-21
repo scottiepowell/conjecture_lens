@@ -1,6 +1,6 @@
 # Task 0075 result
 
-Status: in progress (draft PR awaiting hosted Windows CI)
+Status: completed (draft PR; no merge)
 
 ## Deliverables
 
@@ -12,7 +12,8 @@ Status: in progress (draft PR awaiting hosted Windows CI)
 ## Validation
 
 - Local Java 21 validation: `./.tools/apache-maven-3.9.9/bin/mvn -B clean verify` — 187 tests passed and build succeeded.
-- Hosted Windows validation: pending on the draft PR. The exact run URL and tested ZIP artifact page will be appended after CI completes.
+- Hosted Windows validation: [run 50795412929](https://github.com/scottiepowell/conjecture_lens/actions/runs/50795412929) passed both `package-and-smoke` and the existing Playwright job at exact head `93d2afa080bd6e77e3c9cddd21f6f1b1d147ccc4`. The Windows job exercised real Temurin Java 17 on PATH, explicit Java 21, both `pwsh` and Windows PowerShell 5.1, invalid `-JavaPath`, NOAA/USGS endpoint startup, and rating/note persistence.
+- Tested ZIP download: [conjecture-lens-windows-review artifact](https://api.github.com/repos/scottiepowell/conjecture_lens/actions/artifacts/17435875452/zip), 436,888 bytes, not expired.
 
 ## Limitations
 
