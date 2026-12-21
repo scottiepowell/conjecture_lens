@@ -73,6 +73,9 @@ finally {
         & taskkill.exe /PID $reviewPid /T /F 2>$null | Out-Null
     }
     Start-Sleep -Seconds 1
-    if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
-    if (Test-Path -LiteralPath $reviewRoot) { Remove-Item -LiteralPath $reviewRoot -Recurse -Force }
+    try { if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force -ErrorAction Stop } }
+    catch { Write-Warning "Could not remove smoke extraction directory immediately: $extract" }
+    try { if (Test-Path -LiteralPath $reviewRoot) { Remove-Item -LiteralPath $reviewRoot -Recurse -Force -ErrorAction Stop } }
+    catch { Write-Warning "Could not remove smoke review directory immediately: $reviewRoot" }
 }
+exit 0
