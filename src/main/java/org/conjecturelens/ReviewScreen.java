@@ -57,7 +57,7 @@ final class ReviewScreen implements AutoCloseable {
     private void index(HttpExchange exchange) throws IOException {
         if (!exchange.getRequestMethod().equals("GET")) { send(exchange, 405, "text/plain; charset=utf-8", "method not allowed\n"); return; }
         StoreState state = readStore();
-        send(exchange, 200, "text/html; charset=utf-8", render(state));
+        send(exchange, 200, "text/html; charset=utf-8", render(state, savedIndex(exchange.getRequestURI().getRawQuery())));
     }
 
     private void review(HttpExchange exchange) throws IOException {
@@ -78,7 +78,7 @@ final class ReviewScreen implements AutoCloseable {
         String note = form.getOrDefault("note", "");
         if (note.length() > 1000) { send(exchange, 400, "text/plain; charset=utf-8", "note too long\n"); return; }
         saveReview(index, judgment, note);
-        exchange.getResponseHeaders().set("Location", "/");
+        exchange.getResponseHeaders().set("Location", "/?saved=" + index);
         exchange.sendResponseHeaders(303, -1);
         exchange.close();
     }
@@ -132,7 +132,7 @@ final class ReviewScreen implements AutoCloseable {
         Files.move(temp, store, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
 
-    private String render(StoreState state) {
+    private String render(StoreState state, int savedIndex) {
         Map<String, Map<String, String>> reviews = state.reviews();
         StringBuilder html = new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><title>Conjecture Lens evidence review</title>")
             .append("<style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem}article{border:1px solid #ccc;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap;background:#f5f5f5;padding:.6rem}label{margin-right:.8rem}.status{color:#555}.warning{background:#fff3cd;border:1px solid #c9a227;padding:.8rem}</style></head><body>")
@@ -142,8 +142,9 @@ final class ReviewScreen implements AutoCloseable {
             var claim = reviewCase.claims.get(i);
             List<String> ids = claim.ids();
             String attachmentState = ids.isEmpty() ? "missing citation" : "attached IDs: " + String.join(", ", ids);
-            html.append("<article><h2>Claim ").append(i + 1).append(" <code>").append(esc(reviewCase.answerId + ":claim-" + i)).append("</code></h2>")
+            html.append("<article><h2>Claim ").append(i + 1).append("</h2><details><summary>Review ID</summary><code>").append(esc(reviewCase.answerId + ":claim-" + i)).append("</code></details>")
                 .append("<p><strong>Claim:</strong> ").append(esc(claim.claim())).append("</p><p><strong>Attachment:</strong> ").append(esc(attachmentState)).append("</p>");
+            if (savedIndex == i) html.append("<p role=status class=saved>Review saved</p>");
             if (ids.isEmpty()) html.append("<p><strong>Evidence:</strong> unresolved; no cited source excerpt.</p>");
             for (String id : ids) {
                 String excerpt = reviewCase.source.textById().get(id);
@@ -165,6 +166,17 @@ final class ReviewScreen implements AutoCloseable {
         Map<String, String> result = new LinkedHashMap<>();
         for (String pair : body.split("&")) { if (pair.isEmpty()) continue; String[] parts = pair.split("=", 2); result.put(URLDecoder.decode(parts[0], StandardCharsets.UTF_8), URLDecoder.decode(parts.length == 1 ? "" : parts[1], StandardCharsets.UTF_8)); }
         return result;
+    }
+
+    private static int savedIndex(String query) {
+        if (query == null) return -1;
+        for (String part : query.split("&")) {
+            String[] pair = part.split("=", 2);
+            if (pair.length == 2 && pair[0].equals("saved")) {
+                try { return Integer.parseInt(pair[1]); } catch (NumberFormatException ignored) { return -1; }
+            }
+        }
+        return -1;
     }
 
     private static void send(HttpExchange exchange, int status, String type, String body) throws IOException {
