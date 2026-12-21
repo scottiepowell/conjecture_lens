@@ -38,3 +38,25 @@ jobs:
           name: conjecture-lens-windows-review
           path: ${{ runner.temp }}/ConjectureLens-review.zip
           if-no-files-found: error
+
+  playwright-review:
+    name: Playwright review smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Build packaged application
+        run: mvn -B -DskipTests package
+      - name: Install Playwright
+        run: npm install --no-save playwright@1.51.1
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke test
+        run: node build/playwright-review-smoke.mjs
