@@ -22,7 +22,7 @@ import static org.conjecturelens.WireJson.str;
 /** A conservative offline screen; an accept is never a semantic support claim. */
 final class ClaimTriage {
     private static final Pattern CITATION = Pattern.compile("\\[([A-Za-z0-9_.-]+)\\]");
-    private static final Pattern NUMBER_UNIT = Pattern.compile("(?i)\\b\\d+(?:\\.\\d+)?\\s*(millimeters?|kilometers?|hours?|days?|years?|degrees?\\s*c(?:elsius)?|%|percent)\\b");
+    private static final Pattern NUMBER_UNIT = Pattern.compile("(?i)\\b\\d+(?:\\.\\d+)?(?:\\s|-)*(millimeters?|kilometers?|hours?|days?|years?|degrees?\\s*c(?:elsius)?|%|percent)\\b");
     private static final Pattern ABSOLUTE = Pattern.compile("(?i)\\b(all|every|always|never|throughout|identical|single)\\b");
     private static final Pattern CERTAINTY = Pattern.compile("(?i)\\b(guarantees?|guaranteed|proves?|proven|confirmed|causes?|will)\\b");
     private static final Set<String> LABELS = Set.of("fully-supported", "partly-supported", "unsupported");
