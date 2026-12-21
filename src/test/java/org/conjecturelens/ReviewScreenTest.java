@@ -31,6 +31,9 @@ final class ReviewScreenTest {
         assertFalse(html.contains("<script>alert"));
         assertTrue(html.contains("Evidence support:</strong> unverified"));
         assertTrue(html.contains("Unreviewed") || html.contains("unreviewed"));
+        assertTrue(html.contains("<h2>Claim 1</h2>"));
+        assertTrue(html.contains("<summary>Review ID</summary>"));
+        assertFalse(html.contains("<h2>Claim 1 <code>"));
 
         String answerId = html.substring(html.indexOf("Answer <code>") + 13, html.indexOf("</code>", html.indexOf("Answer <code>")));
         String body = "claim=0&judgment=fully-supported&note=" + java.net.URLEncoder.encode("checked source", StandardCharsets.UTF_8);
@@ -38,6 +41,8 @@ final class ReviewScreenTest {
             .timeout(Duration.ofSeconds(1)).header("Content-Type", "application/x-www-form-urlencoded")
             .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(303, saved.statusCode());
+        assertEquals("/?saved=0", saved.headers().firstValue("Location").orElseThrow());
+        assertTrue(get(url + "?saved=0").body().contains("Review saved"));
         session.thread.join();
         String reloaded = runAndGet(NOAA, response, store);
         assertTrue(reloaded.contains("fully-supported"));

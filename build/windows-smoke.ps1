@@ -11,12 +11,12 @@ New-Item -ItemType Directory -Path $extract, $reviewRoot -Force | Out-Null
 $reviewPids = [System.Collections.Generic.List[int]]::new()
 
 function Quote-ProcessArgument([string]$value) { return '"' + $value.Replace('"', '\"') + '"' }
-function Invoke-Launcher([string]$launcher, [string]$example) {
+function Invoke-Launcher([string]$launcher, [string]$example, [string]$engine, [string]$engineRoot) {
     $suffix = [guid]::NewGuid().ToString('N')
     $outLog = Join-Path $env:RUNNER_TEMP ("launcher-$suffix.out.log")
     $errLog = Join-Path $env:RUNNER_TEMP ("launcher-$suffix.err.log")
-    $launcherArgs = @('-NoProfile', '-File', (Quote-ProcessArgument $launcher), '-Example', $example, '-NoBrowser', '-ReviewRoot', (Quote-ProcessArgument $reviewRoot))
-    $launcherProcess = Start-Process -FilePath 'pwsh' -ArgumentList $launcherArgs -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
+    $launcherArgs = @('-NoProfile', '-File', (Quote-ProcessArgument $launcher), '-Example', $example, '-NoBrowser', '-ReviewRoot', (Quote-ProcessArgument $engineRoot))
+    $launcherProcess = Start-Process -FilePath $engine -ArgumentList $launcherArgs -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
     if (-not $launcherProcess.WaitForExit(15000)) {
         $launcherProcess.Kill()
         throw "Launcher timed out for $example."
@@ -24,9 +24,9 @@ function Invoke-Launcher([string]$launcher, [string]$example) {
     @((Get-Content -LiteralPath $outLog -ErrorAction SilentlyContinue), (Get-Content -LiteralPath $errLog -ErrorAction SilentlyContinue))
 }
 
-function Invoke-ReviewSmoke([string]$example) {
+function Invoke-ReviewSmoke([string]$example, [string]$engine, [string]$engineRoot) {
     $launcher = Join-Path $extract 'Start-ConjectureLens.ps1'
-    $output = Invoke-Launcher $launcher $example
+    $output = Invoke-Launcher $launcher $example $engine $engineRoot
     $urlLine = $output | Where-Object { $_ -like 'URL=http://127.0.0.1:*' } | Select-Object -First 1
     $pidLine = $output | Where-Object { $_ -like 'PID=*' } | Select-Object -First 1
     if ($null -eq $urlLine -or $null -eq $pidLine) { throw "Launcher failed for ${example}: $($output -join ' ')" }
@@ -45,7 +45,7 @@ function Invoke-ReviewSmoke([string]$example) {
         Stop-Process -Id $javaPid -Force -ErrorAction SilentlyContinue
         & taskkill.exe /PID $javaPid /T /F 2>$null | Out-Null
     }
-    $output2 = Invoke-Launcher $launcher $example
+    $output2 = Invoke-Launcher $launcher $example $engine $engineRoot
     $url2Line = $output2 | Where-Object { $_ -like 'URL=http://127.0.0.1:*' } | Select-Object -First 1
     $pid2Line = $output2 | Where-Object { $_ -like 'PID=*' } | Select-Object -First 1
     if ($null -eq $url2Line -or $null -eq $pid2Line) { throw "Launcher restart failed for $example." }
@@ -62,10 +62,30 @@ function Invoke-ReviewSmoke([string]$example) {
     Write-Output "$example smoke passed"
 }
 
+function Invoke-VersionNegative([string]$engine) {
+    $launcher = Join-Path $extract 'Start-ConjectureLens.ps1'
+    $suffix = [guid]::NewGuid().ToString('N')
+    $outLog = Join-Path $env:RUNNER_TEMP ("negative-$suffix.out.log")
+    $errLog = Join-Path $env:RUNNER_TEMP ("negative-$suffix.err.log")
+    $negativeArgs = @('-NoProfile', '-File', (Quote-ProcessArgument $launcher), '-Example', 'noaa', '-NoBrowser', '-TestJavaVersion', (Quote-ProcessArgument '17.0.0'))
+    $probe = Start-Process -FilePath $engine -ArgumentList $negativeArgs -RedirectStandardOutput $outLog -RedirectStandardError $errLog -PassThru
+    if (-not $probe.WaitForExit(15000)) { $probe.Kill(); throw "Version negative test timed out for ${engine}." }
+    $text = ((Get-Content -LiteralPath $outLog -ErrorAction SilentlyContinue) + (Get-Content -LiteralPath $errLog -ErrorAction SilentlyContinue)) -join ' '
+    if ($probe.ExitCode -eq 0 -or $text -notmatch 'Java 21 or newer is required' -or $text -match 'NativeCommandError') { throw "Version negative test failed for ${engine}: $text" }
+    Write-Output "$engine Java 17 negative test passed"
+}
+
 try {
     Expand-Archive -LiteralPath $ZipPath -DestinationPath $extract -Force
-    Invoke-ReviewSmoke 'noaa'
-    Invoke-ReviewSmoke 'usgs'
+    $engines = @('pwsh', 'powershell') | Where-Object { $null -ne (Get-Command $_ -ErrorAction SilentlyContinue) }
+    if ($engines.Count -lt 2) { throw 'Both PowerShell 7 (pwsh) and Windows PowerShell 5.1 (powershell) are required on the hosted runner.' }
+    foreach ($engine in $engines) {
+        $engineRoot = Join-Path $reviewRoot $engine
+        New-Item -ItemType Directory -Path $engineRoot -Force | Out-Null
+        Invoke-ReviewSmoke 'noaa' $engine $engineRoot
+        Invoke-ReviewSmoke 'usgs' $engine $engineRoot
+        Invoke-VersionNegative $engine
+    }
 }
 finally {
     foreach ($reviewPid in $reviewPids) {

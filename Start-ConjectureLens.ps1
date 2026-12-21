@@ -2,7 +2,8 @@
 param(
     [ValidateSet('noaa', 'usgs')][string]$Example = 'noaa',
     [switch]$NoBrowser,
-    [string]$ReviewRoot
+    [string]$ReviewRoot,
+    [string]$TestJavaVersion
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,7 +15,24 @@ $javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
 if ($null -eq $javaCommand) {
     throw 'Java 21 or newer is required. Install a Java 21 JDK and put its bin directory on PATH; Maven and a source checkout are not required.'
 }
-$versionText = (& $javaCommand.Source -version 2>&1 | Out-String)
+$versionText = $TestJavaVersion
+if ([string]::IsNullOrWhiteSpace($versionText)) {
+    $versionInfo = New-Object System.Diagnostics.ProcessStartInfo
+    $versionInfo.FileName = $javaCommand.Source
+    $versionInfo.Arguments = '-version'
+    $versionInfo.UseShellExecute = $false
+    $versionInfo.RedirectStandardOutput = $true
+    $versionInfo.RedirectStandardError = $true
+    $versionInfo.CreateNoWindow = $true
+    $versionProcess = New-Object System.Diagnostics.Process
+    $versionProcess.StartInfo = $versionInfo
+    if (-not $versionProcess.Start()) { throw 'Could not start Java for version detection.' }
+    $versionOut = $versionProcess.StandardOutput.ReadToEnd()
+    $versionErr = $versionProcess.StandardError.ReadToEnd()
+    $versionProcess.WaitForExit()
+    if ($versionProcess.ExitCode -ne 0) { throw "Java version check failed (exit $($versionProcess.ExitCode)): $versionErr" }
+    $versionText = "$versionOut`n$versionErr"
+}
 $versionMatch = [regex]::Match($versionText, 'version "(?<major>[0-9]+)')
 if (-not $versionMatch.Success -or [int]$versionMatch.Groups['major'].Value -lt 21) {
     throw "Java 21 or newer is required. Detected: $($versionText.Trim())"
