@@ -89,11 +89,12 @@ final class ReviewPilotScreenTest {
 
     private static Session start(String command, Path root) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
-        Thread runner = new Thread(() -> Main.run(new String[]{command, root.toString(), "0", "3000"}, new PrintStream(output), System.err));
+        ByteArrayOutputStream errors = new ByteArrayOutputStream();
+        Thread runner = new Thread(() -> Main.run(new String[]{command, root.toString(), "0", "3000"}, new PrintStream(output), new PrintStream(errors)));
         runner.start();
         String url = null;
         for (int i = 0; i < 100 && url == null; i++) { Thread.sleep(20); String printed = output.toString(StandardCharsets.UTF_8); if (printed.startsWith("http://")) url = printed.trim(); }
-        assertNotNull(url);
+        assertNotNull(url, errors.toString(StandardCharsets.UTF_8));
         return new Session(url, runner);
     }
     private static PrintStream silent() { return new PrintStream(new ByteArrayOutputStream()); }

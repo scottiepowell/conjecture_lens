@@ -31,11 +31,13 @@ final class PilotReviewScreen implements AutoCloseable {
     );
     private final Path reviewRoot;
     private final Map<String, ReviewCase> cases;
+    private final Map<String, List<Expected>> expected;
     private final HttpServer server;
 
-    private PilotReviewScreen(Path reviewRoot, Map<String, ReviewCase> cases, int port) throws IOException {
+    private PilotReviewScreen(Path reviewRoot, Map<String, ReviewCase> cases, Map<String, List<Expected>> expected, int port) throws IOException {
         this.reviewRoot = reviewRoot.toAbsolutePath().normalize();
         this.cases = cases;
+        this.expected = expected;
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.createContext("/", this::index);
         server.createContext("/review", this::review);
@@ -47,14 +49,14 @@ final class PilotReviewScreen implements AutoCloseable {
         Map<String, ReviewCase> cases = loadCases();
         Path store = reviewRoot.toAbsolutePath().normalize();
         initializeFresh(store, cases);
-        return new PilotReviewScreen(store, cases, port);
+        return new PilotReviewScreen(store, cases, loadAnswerKey(cases), port);
     }
 
     static PilotReviewScreen resume(Path reviewRoot, int port) throws IOException {
         Map<String, ReviewCase> cases = loadCases();
         Path store = reviewRoot.toAbsolutePath().normalize();
         validateResume(store, cases);
-        return new PilotReviewScreen(store, cases, port);
+        return new PilotReviewScreen(store, cases, loadAnswerKey(cases), port);
     }
 
     private static Map<String, ReviewCase> loadCases() throws IOException {
@@ -116,6 +118,57 @@ final class PilotReviewScreen implements AutoCloseable {
         }
     }
 
+    private static Map<String, List<Expected>> loadAnswerKey(Map<String, ReviewCase> cases) throws IOException {
+        Path key = Path.of("fixtures/task0076/answer-key.md").toAbsolutePath().normalize();
+        Path root = Path.of("").toAbsolutePath().normalize();
+        if (!key.startsWith(root) || !Files.isRegularFile(key, LinkOption.NOFOLLOW_LINKS)) throw new IOException("pilot answer key is missing");
+        String markdown = Files.readString(key);
+        List<KeySpec> specs = List.of(
+            new KeySpec("noaa", 0, "### NOAA 1 — expected fully supported", "fully-supported", "Rationale:"),
+            new KeySpec("noaa", 1, "### NOAA 2 — expected partially supported", "partly-supported", "Missing caveat:"),
+            new KeySpec("usgs", 0, "### USGS 1 — expected fully supported", "fully-supported", "Rationale:"),
+            new KeySpec("usgs", 1, "### USGS 2 — expected fully supported", "fully-supported", "Rationale:"),
+            new KeySpec("handwritten", 0, "### Hand-written 1 — expected partially supported", "partly-supported", "Missing caveat:"),
+            new KeySpec("handwritten", 1, "### Hand-written 2 — expected not supported", "unsupported", "Missing facts:")
+        );
+        Map<String, List<Expected>> result = new LinkedHashMap<>();
+        for (KeySpec spec : specs) {
+            int start = markdown.indexOf(spec.heading());
+            int end = start < 0 ? -1 : markdown.indexOf("\n### ", start + spec.heading().length());
+            if (start < 0) throw new IOException("pilot answer key section is missing");
+            if (end < 0) end = markdown.length();
+            String section = markdown.substring(start, end);
+            String claim = lineValue(section, "Claim:");
+            ReviewCase reviewCase = cases.get(spec.slug());
+            if (reviewCase == null || spec.index() >= reviewCase.claims().size()) throw new IOException("pilot answer key claim does not match fixture");
+            String fixtureClaim = reviewCase.claims().get(spec.index()).claim();
+            if (!claim.equals(fixtureClaim) && !fixtureClaim.endsWith(claim)) throw new IOException("pilot answer key claim does not match fixture");
+            result.computeIfAbsent(spec.slug(), ignored -> new java.util.ArrayList<>()).add(new Expected(spec.judgment(), paragraphValue(section, spec.rationaleLabel())));
+        }
+        return result;
+    }
+
+    private static String lineValue(String section, String label) throws IOException {
+        for (String line : section.split("\\R")) if (line.startsWith(label)) {
+            String value = line.substring(label.length()).trim();
+            if (value.startsWith("`") && value.endsWith("`")) value = value.substring(1, value.length() - 1);
+            return value;
+        }
+        throw new IOException("pilot answer key claim is missing");
+    }
+
+    private static String paragraphValue(String section, String label) throws IOException {
+        int start = section.indexOf(label);
+        if (start < 0) throw new IOException("pilot answer key rationale is missing");
+        start += label.length();
+        while (start < section.length() && Character.isWhitespace(section.charAt(start))) start++;
+        int end = section.indexOf("\n\n", start);
+        if (end < 0) end = section.length();
+        String value = section.substring(start, end).trim();
+        if (value.isEmpty()) throw new IOException("pilot answer key rationale is empty");
+        return value;
+    }
+
     private static Spec specFor(String slug) { return SPECS.stream().filter(spec -> spec.slug().equals(slug)).findFirst().orElseThrow(() -> new IllegalStateException("unknown fixed case")); }
     private static String marker(Map<String, ReviewCase> cases) { return Json.encode(Fixtures.object("version", 1, "cases", cases.values().stream().map(c -> Fixtures.object("slug", c.slug(), "label", c.label(), "source", specFor(c.slug()).source(), "response", specFor(c.slug()).response(), "answerId", c.answerId(), "sourceHash", c.sourceHash(), "responseHash", c.responseHash())).toList())) + "\n"; }
 
@@ -154,7 +207,7 @@ final class PilotReviewScreen implements AutoCloseable {
     private String render(ReviewCase reviewCase, StoreState state, int savedIndex) {
         StringBuilder html = new StringBuilder("<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Conjecture Lens evidence review pilot</title>")
             .append("<style>body{font:16px system-ui;max-width:1100px;margin:1.2rem auto;padding:0 1rem}nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:.7rem 0 1.2rem}nav a{padding:.55rem .7rem;border:1px solid #888;border-radius:.35rem;text-decoration:none}nav a[aria-current=page]{background:#eee;font-weight:700}article{border:1px solid #ccc;padding:1rem;margin:1rem 0}pre{white-space:pre-wrap;background:#f5f5f5;padding:.6rem}.status{color:#555}.saved{color:#176b2c;font-weight:700}label{display:block;margin:.7rem 0}select,input,button{font:inherit;max-width:100%}input{width:min(100%,38rem);padding:.35rem}button{padding:.45rem .8rem}@media(max-width:600px){body{margin:.6rem auto;padding:0 .6rem}article{padding:.7rem}nav a{flex:1;text-align:center}}</style></head><body>")
-            .append("<h1>Evidence review pilot</h1><p class=status>Offline Task 0076 cases. Expected judgments and the answer key are not served.</p><nav aria-label=\"Pilot cases\">");
+            .append("<h1>Evidence review pilot</h1><p class=status>Offline Task 0076 cases. An expected judgment unlocks only after that claim is saved.</p><nav aria-label=\"Pilot cases\">");
         for (ReviewCase candidate : cases.values()) {
             html.append("<a href=\"/?case=").append(candidate.slug()).append("\"");
             if (candidate.slug().equals(reviewCase.slug())) html.append(" aria-current=\"page\"");
@@ -179,7 +232,12 @@ final class PilotReviewScreen implements AutoCloseable {
             if (savedIndex == i) html.append("<p role=status class=saved>Review saved</p>");
             html.append("<p><strong>Judgment:</strong> ").append(esc(judgment)).append("</p><form method=post action=/review><input type=hidden name=case value=\"").append(escAttr(reviewCase.slug())).append("\"><input type=hidden name=claim value=\"").append(i).append("\"><label>Decision <select name=judgment>");
             for (String option : JUDGMENTS) html.append("<option value=\"").append(option).append("\"").append(option.equals(judgment) ? " selected" : "").append(">").append(option).append("</option>");
-            html.append("</select></label><label>Note <input name=note maxlength=1000 value=\"").append(escAttr(note)).append("\"></label><button type=submit>Save</button></form></article>");
+            html.append("</select></label><label>Note <input name=note maxlength=1000 value=\"").append(escAttr(note)).append("\"></label><button type=submit>Save</button></form>");
+            if (saved.containsKey("claim-" + i + ".judgment")) {
+                Expected answer = expected.getOrDefault(reviewCase.slug(), List.of()).get(i);
+                html.append("<details class=expected><summary>Show expected judgment</summary><p><strong>Expected judgment:</strong> ").append(esc(answer.judgment())).append("</p><p><strong>Expected rationale:</strong> ").append(esc(answer.rationale())).append("</p></details>");
+            }
+            html.append("</article>");
         }
         return html.append("</body></html>").toString();
     }
@@ -226,6 +284,8 @@ final class PilotReviewScreen implements AutoCloseable {
     @Override public void close() { server.stop(0); }
 
     private record Spec(String slug, String label, String source, String response) {}
+    private record KeySpec(String slug, int index, String heading, String judgment, String rationaleLabel) {}
+    private record Expected(String judgment, String rationale) {}
     private record ReviewCase(String slug, String label, String answerId, String sourceHash, String responseHash, CitationGrounding.Source source, List<CitationGrounding.ClaimAttachment> claims) {}
     private record StoreState(Map<String, Map<String, String>> reviews, boolean corrupt, String warning) {}
 }
