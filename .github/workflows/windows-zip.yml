@@ -1,0 +1,40 @@
+name: Windows review ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package-and-smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run offline review tests
+        run: mvn -B '-Dtest=CitationGroundingTest,ReviewQuickstartTest,ReviewScreenTest' test
+      - name: Package application JAR
+        run: mvn -B -DskipTests package
+      - name: Package ZIP
+        shell: pwsh
+        run: ./build/windows-package.ps1 -OutputPath "$env:RUNNER_TEMP\ConjectureLens-review.zip"
+      - name: Extract and smoke-test exact ZIP
+        shell: pwsh
+        run: ./build/windows-smoke.ps1 -ZipPath "$env:RUNNER_TEMP\ConjectureLens-review.zip"
+      - name: Upload tested ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: conjecture-lens-windows-review
+          path: ${{ runner.temp }}/ConjectureLens-review.zip
+          if-no-files-found: error
