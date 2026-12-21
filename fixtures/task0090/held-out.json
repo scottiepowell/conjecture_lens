@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "noaa-methods-full",
+      "provenance": "NOAA Task 0049 public outlook fixture; held-out claim is distinct from the six pilot claims.",
+      "claim": "The January 2027 outlook is primarily based on dynamical models, El Nino teleconnections, decadal trends, the MJO, and local SST and sea-ice anomalies [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The January 2027 Monthly Temperature and Precipitation Outlooks are primarily based on dynamical models, El Nino teleconnections, decadal trends, the Madden-Julian Oscillation (MJO), and local sea surface temperature (SST) and sea ice anomalies.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The cited NOAA excerpt states the listed forecast inputs."
+    },
+    {
+      "id": "noaa-mjo-partial",
+      "provenance": "NOAA Task 0049 public outlook fixture; held-out claim adds a certainty error.",
+      "claim": "The January 2027 outlook guarantees minor lagged MJO impacts on temperature [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Statistical guidance indicates the possibility of minor lagged MJO impacts on temperature for some regions, with high uncertainty over the next few weeks.",
+      "expectedLabel": "partly-supported",
+      "rationale": "The excerpt describes a possibility for some regions, not a guarantee."
+    },
+    {
+      "id": "usgs-procedures-full",
+      "provenance": "USGS Task 0049 public magnitude fixture; held-out claim is distinct from the six pilot claims.",
+      "claim": "Several slightly different magnitudes can be reported for one earthquake because procedures differ [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Often, several slightly different magnitudes are reported for an earthquake because the relation between seismic measurements and magnitude is complex and different procedures give slightly different magnitudes.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The USGS excerpt states both the multiple reports and the procedural reason."
+    },
+    {
+      "id": "usgs-intensity-unsupported",
+      "provenance": "USGS Task 0049 public magnitude fixture; held-out scope error.",
+      "claim": "Magnitude is a single value at every location [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Magnitude scales measure earthquake size at its source, while intensity describes the amount of shaking at a particular location.",
+      "expectedLabel": "unsupported",
+      "rationale": "The claim confuses magnitude with location-dependent intensity and overstates a single value at every location."
+    },
+    {
+      "id": "sensor-window-partial",
+      "provenance": "Clearly synthetic non-biological sensor record authored for Task 0090.",
+      "claim": "The coastal sensor recorded 12 readings during a 30-hour window on Tuesday [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The coastal sensor recorded 12 readings during a 3-hour window on Tuesday.",
+      "expectedLabel": "partly-supported",
+      "rationale": "The count and day are retained, but the claimed time window is wrong."
+    },
+    {
+      "id": "rain-unit-unsupported",
+      "provenance": "Clearly synthetic non-biological precipitation record authored for Task 0090.",
+      "claim": "The basin received 4 kilometers of rain [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The basin received 4 millimeters of rain during the storm.",
+      "expectedLabel": "unsupported",
+      "rationale": "The unit is wrong: the evidence reports millimeters, not kilometers."
+    }
+  ]
+}

@@ -26,6 +26,7 @@ public final class Main {
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
+                out.println("triage-baseline FIXTURE.json (offline deterministic claim triage)");
                 out.println("review-screen SOURCE_FILE RESPONSE_FILE REVIEW_STORE [PORT] [DURATION_MS] (loopback only)");
                 out.println("review-pilot PILOT_REVIEW_ROOT [PORT] [DURATION_MS] (fixed Task 0076 cases; loopback only)");
                 out.println("review-pilot-resume PILOT_REVIEW_ROOT [PORT] [DURATION_MS] (explicitly resume a pilot store)");
@@ -150,6 +151,10 @@ public final class Main {
                      var transport = injectedTransport == null ? new ProviderTransport.Https(config.integer("timeoutSeconds")) : injectedTransport) {
                     out.println(Json.encode(PairedLiveRunner.runMockLabels(cases, config, keys, transport, ledger, labels, today)));
                 }
+                return 0;
+            }
+            if (args.length == 2 && args[0].equals("triage-baseline")) {
+                out.println(Json.encode(ClaimTriage.report(ClaimTriage.load(Path.of(args[1]).toAbsolutePath().normalize()))));
                 return 0;
             }
             if (args.length == 4 && args[0].equals("citation-audit")) {
