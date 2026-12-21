@@ -30,7 +30,7 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Run offline review tests
-        run: mvn -B '-Dtest=CitationGroundingTest,ReviewQuickstartTest,ReviewScreenTest' test
+        run: mvn -B '-Dtest=CitationGroundingTest,ReviewQuickstartTest,ReviewScreenTest,ReviewPilotScreenTest' test
       - name: Package application JAR
         run: mvn -B -DskipTests package
       - name: Package ZIP
@@ -83,3 +83,5 @@ jobs:
           exit 1
       - name: Run browser smoke test
         run: node build/playwright-review-smoke.mjs
+      - name: Run mobile pilot smoke test
+        run: node build/playwright-pilot-mobile.mjs
