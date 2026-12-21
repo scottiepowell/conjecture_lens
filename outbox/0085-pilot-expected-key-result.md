@@ -20,4 +20,6 @@ No live model calls, deployment, network changes, merge, release, or access to t
 
 ## Draft PR
 
-Stacked on PR #35 head `ec00ec70ee052cf5c015faf379ee13d30de0fa07` in `codex/task0085-expected-key`. Final PR URL and SHA are recorded after publication. No reviewer judgments were invented.
+Stacked on PR #35 head `ec00ec70ee052cf5c015faf379ee13d30de0fa07` in `codex/task0085-expected-key`. Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/36
+
+Final branch SHA: `212ae064621b0569bd271207b01e39dc1303ef71`; it matches the configured origin branch. No reviewer judgments were invented.
