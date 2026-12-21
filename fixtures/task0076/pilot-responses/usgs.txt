@@ -1,0 +1,1 @@
+Magnitude measures earthquake size at its source and does not depend on where it is measured [p1]. Intensity measures shaking at a location and varies across the area [p2].

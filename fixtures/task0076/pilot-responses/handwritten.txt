@@ -1,0 +1,1 @@
+Hand-written pilot example (derived from the saved USGS passage; not a source excerpt): The Modified Mercalli Scale measures shaking at a location and is used throughout the United States [p2]. Magnitude is measured in kilometers and is identical at every station [p1].
