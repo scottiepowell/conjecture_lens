@@ -1,6 +1,6 @@
 # Task 0074 result
 
-Status: in progress (draft PR awaiting hosted CI)
+Status: completed (draft PR; no merge)
 
 ## Deliverables
 
@@ -12,7 +12,8 @@ Status: in progress (draft PR awaiting hosted CI)
 
 - Java 21 Maven validation: `./.tools/apache-maven-3.9.9/bin/mvn -B clean verify` — 187 tests passed, build succeeded.
 - Local browser validation: `npm install --no-save playwright@1.51.1`, `npx playwright install chromium`, `node build/playwright-review-smoke.mjs` — passed.
-- Hosted GitHub Actions validation: pending on the draft PR; the result and run URL will be appended here after the branch is pushed.
+- Hosted GitHub Actions validation: [run 50723219539](https://github.com/scottiepowell/conjecture_lens/actions/runs/50723219539) passed both `Playwright review smoke` and the existing `package-and-smoke` job at head `c4f41f9098af07f3bef973f0f60fa8f541b6807c`. The Playwright job ran on hosted `ubuntu-24.04`; its Chromium install and browser smoke passed.
+- Two earlier hosted runs were not used as final evidence: run 50722602031 hit Maven Central HTTP 429, and run 50723030276 used unsupported `ubuntu-latest`/Ubuntu 26.04 for Playwright 1.51.1. The workflow now has bounded Maven/Chromium retries and pins the Playwright job to `ubuntu-24.04`.
 
 ## Limitations
 
