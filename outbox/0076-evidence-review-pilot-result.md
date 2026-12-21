@@ -1,6 +1,6 @@
 # Task 0076 result
 
-Status: completed (offline pilot prepared; draft PR pending review)
+Status: completed (offline pilot prepared; draft PR #33)
 
 ## Deliverables
 
@@ -25,6 +25,12 @@ The selected set covers two NOAA cases, two saved USGS cases, and two clearly la
 3. Run the packaged command shown in the packet for each response, using a new temporary store each time. Use the matching NOAA source for `noaa.txt` and the USGS source for `usgs.txt` and `handwritten.txt`.
 4. Record each judgment, reason, format order, and approximate time in the packet. Read the answer key only after both screen and plain-text passes.
 5. Report the observed comparison as one pilot session. Do not claim a speed advantage without measured reviewer times.
+
+## Draft PR and exact head
+
+- Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/33
+- Branch: `codex/task0076-evidence-pilot`
+- Head at result update: `054607aa5a33b753b0d5ba61bfd733294d6bd53a`
 
 ## Limitations and next step
 
