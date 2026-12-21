@@ -33,4 +33,4 @@ Codex did not enable Tailscale, alter ACLs, expose a port, start a persistent se
 
 ## Draft PR and publication
 
-This updates draft PR #33 on `codex/task0076-evidence-pilot`. The final commit SHA and remote equality are recorded after publication below. No merge, release, deployment, live model call, paid service, or human pilot occurred.
+This updates draft PR #33 on `codex/task0076-evidence-pilot`. Final commit SHA: `66ec4368cdad9911ecbbf994af1cc77a44abbad0`; it matches the configured origin branch. No merge, release, deployment, live model call, paid service, or human pilot occurred.
