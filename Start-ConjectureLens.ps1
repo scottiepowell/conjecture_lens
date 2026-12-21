@@ -3,7 +3,8 @@ param(
     [ValidateSet('noaa', 'usgs')][string]$Example = 'noaa',
     [switch]$NoBrowser,
     [string]$ReviewRoot,
-    [string]$TestJavaVersion
+    [string]$TestJavaVersion,
+    [string]$JavaPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,14 +12,23 @@ $bundle = $PSScriptRoot
 $jar = Join-Path $bundle 'conjecture-lens-0.1.0.jar'
 if (-not (Test-Path -LiteralPath $jar -PathType Leaf)) { throw "The Conjecture Lens JAR is missing from this bundle: $jar" }
 
-$javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
-if ($null -eq $javaCommand) {
-    throw 'Java 21 or newer is required. Install a Java 21 JDK and put its bin directory on PATH; Maven and a source checkout are not required.'
+if ([string]::IsNullOrWhiteSpace($JavaPath)) {
+    $javaCommand = Get-Command java.exe -ErrorAction SilentlyContinue
+    if ($null -eq $javaCommand) {
+        throw 'Java 21 or newer is required. Install a Java 21 JDK and put its bin directory on PATH; Maven and a source checkout are not required.'
+    }
+    $javaExecutable = $javaCommand.Source
+} else {
+    try { $javaExecutable = [System.IO.Path]::GetFullPath($JavaPath) }
+    catch { throw "The explicit JavaPath is invalid: $JavaPath" }
+    if (-not [System.IO.File]::Exists($javaExecutable) -or [System.IO.Path]::GetFileName($javaExecutable) -ine 'java.exe') {
+        throw "The explicit JavaPath does not point to a java.exe: $JavaPath"
+    }
 }
 $versionText = $TestJavaVersion
 if ([string]::IsNullOrWhiteSpace($versionText)) {
     $versionInfo = New-Object System.Diagnostics.ProcessStartInfo
-    $versionInfo.FileName = $javaCommand.Source
+    $versionInfo.FileName = $javaExecutable
     $versionInfo.Arguments = '-version'
     $versionInfo.UseShellExecute = $false
     $versionInfo.RedirectStandardOutput = $true
@@ -64,7 +74,7 @@ $suffix = [guid]::NewGuid().ToString('N')
 $stdoutLog = Join-Path $logRoot ("review-$suffix.out.log")
 $stderrLog = Join-Path $logRoot ("review-$suffix.err.log")
 $arguments = @('-jar', (Quote-ProcessArgument $jar), 'review-screen', (Quote-ProcessArgument $source), (Quote-ProcessArgument $answer), (Quote-ProcessArgument $store), '0')
-$process = Start-Process -FilePath $javaCommand.Source -ArgumentList $arguments -WorkingDirectory $bundle -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
+$process = Start-Process -FilePath $javaExecutable -ArgumentList $arguments -WorkingDirectory $bundle -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog -PassThru
 try {
     $deadline = [DateTime]::UtcNow.AddSeconds(10)
     $urlLine = $null
