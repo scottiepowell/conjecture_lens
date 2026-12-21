@@ -65,6 +65,14 @@ jobs:
       - name: Install Playwright
         run: npm install --no-save playwright@1.51.1
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+          exit 1
       - name: Run browser smoke test
         run: node build/playwright-review-smoke.mjs
