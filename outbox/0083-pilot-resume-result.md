@@ -20,4 +20,6 @@ No live model calls, network changes, deployment, merge, release, or access to t
 
 ## Draft PR
 
-Stacked on PR #34’s exact head `4e245c4e6f4297c90f4e3c1f726b4c49b0bba19b` in branch `codex/task0083-pilot-resume`. Final PR URL and SHA are recorded after publication. No reviewer results were invented.
+Stacked on PR #34’s exact head `4e245c4e6f4297c90f4e3c1f726b4c49b0bba19b` in branch `codex/task0083-pilot-resume`. Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/35
+
+Final branch SHA: `d1b77b2bccacfdfb5b8ec0839bc98764c9aab32f`; it matches the configured origin branch. No reviewer results were invented.
