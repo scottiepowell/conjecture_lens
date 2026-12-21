@@ -8,7 +8,7 @@ The NOAA and USGS excerpts below are copied byte-for-byte from the existing Task
 
 ### 1. NOAA 1
 
-Response file: `noaa.txt`  
+Response file: `noaa.txt`
 Claim: NOAA's January 2027 outlook uses dynamical models, El Nino teleconnections, decadal trends, the MJO, and local SST and sea-ice anomalies [p1].
 
 Cited evidence `p1`:
@@ -17,7 +17,7 @@ Cited evidence `p1`:
 
 ### 2. NOAA 2
 
-Response file: `noaa.txt`  
+Response file: `noaa.txt`
 Claim: Dynamical and statistical guidance, including MLR, are combined in the forecast [p2].
 
 Cited evidence `p2`:
@@ -26,7 +26,7 @@ Cited evidence `p2`:
 
 ### 3. USGS 1
 
-Response file: `usgs.txt`  
+Response file: `usgs.txt`
 Claim: Magnitude measures earthquake size at its source and does not depend on where it is measured [p1].
 
 Cited evidence `p1`:
@@ -35,7 +35,7 @@ Cited evidence `p1`:
 
 ### 4. USGS 2
 
-Response file: `usgs.txt`  
+Response file: `usgs.txt`
 Claim: Intensity measures shaking at a location and varies across the area [p2].
 
 Cited evidence `p2`:
@@ -44,7 +44,7 @@ Cited evidence `p2`:
 
 ### 5. Hand-written USGS-derived 1
 
-Response file: `handwritten.txt`  
+Response file: `handwritten.txt`
 Claim: The Modified Mercalli Scale measures shaking at a location and is used throughout the United States [p2].
 
 Cited evidence `p2`:
@@ -53,7 +53,7 @@ Cited evidence `p2`:
 
 ### 6. Hand-written USGS-derived 2
 
-Response file: `handwritten.txt`  
+Response file: `handwritten.txt`
 Claim: Magnitude is measured in kilometers and is identical at every station [p1].
 
 Cited evidence `p1`:
