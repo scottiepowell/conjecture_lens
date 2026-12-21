@@ -1,0 +1,17 @@
+# Six-case evidence review pilot
+
+Task 0082 adds an opt-in local browser entry point for the three existing Task 0076 response sets: NOAA, USGS, and the clearly labeled hand-written USGS-derived set. Each set contains two claims, for six claims total. The command uses a fixed allowlist; it does not accept fixture paths, upload files, or expose the answer key.
+
+Build and start it from a repository checkout with Java 21:
+
+```sh
+mvn -B -DskipTests package
+pilot_root="$(mktemp -d)"
+java -jar target/conjecture-lens-0.1.0.jar review-pilot "$pilot_root" 0 0
+```
+
+Open the printed loopback URL. The review root must be new and must not be an existing Task 0069, Windows-pilot, or single-case review directory. The pilot creates one file per selected case only when that case is saved (`noaa.tsv`, `usgs.tsv`, or `handwritten.tsv`). The existing `review-screen` command and its URLs continue to use their original single-case stores.
+
+For the spoiler-free session, keep `fixtures/task0076/answer-key.md` closed. Use the links in the pilot screen to review all three cases. Record the judgment, rationale, and approximate time in `fixtures/task0076/pilot-packet.md` for each case. If you compare the screen with the packet’s plain-text pass, either format may come first; record the order and flag repeat-exposure bias. The NOAA smoke review previously used for routing is not an independent reviewer result.
+
+The pilot binds to loopback and has no provider transport. Stop it with Ctrl-C after the session and retain the scratch notes if desired. No live model calls or answer-key content are served.
