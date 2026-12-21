@@ -16,6 +16,8 @@ Start with [the infrastructure and experiment plan](docs/infrastructure-plan.md)
 The committed task record lives in `inbox/`; its matching outcome lives in `outbox/`.
 See [AGENTS.md](AGENTS.md) for the mailbox workflow.
 
+The local [six-case evidence review pilot](docs/review-pilot.md) is opt-in and uses a fixed allowlist with a fresh per-pilot review directory.
+
 The pilot is limited to five synthetic or independently shareable nonclinical text
 fixtures. It excludes genomic sequences, pathogen or genetic engineering content,
 patient records, and bulk mirrors. It is an evidence-preservation experiment, not

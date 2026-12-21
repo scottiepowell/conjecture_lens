@@ -26,6 +26,9 @@ public final class Main {
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
+                out.println("review-screen SOURCE_FILE RESPONSE_FILE REVIEW_STORE [PORT] [DURATION_MS] (loopback only)");
+                out.println("review-pilot PILOT_REVIEW_ROOT [PORT] [DURATION_MS] (fixed Task 0076 cases; loopback only)");
+                out.println("review-pilot-resume PILOT_REVIEW_ROOT [PORT] [DURATION_MS] (explicitly resume a pilot store)");
                 out.println("jev-reconcile-uncharged JEV_JOURNAL SCOPE_FINGERPRINT ACCOUNT_KEY_SHA256 EVIDENCE.json (offline; append-only)");
                 out.println("jev-one-call-scope SCOPE_JOURNAL LEGACY_JOURNAL SCOPE_FINGERPRINT LEGACY_SHA256 --fake (offline smoke)");
                 out.println("jev-recovery-smoke JOURNAL --fake (offline; no network)");
@@ -159,6 +162,46 @@ public final class Main {
                     throw new Failure(Failure.Code.INVALID_FIXTURE);
                 String source = Files.readString(sourcePath), response = Files.readString(responsePath);
                 out.println(Json.encode(CitationGrounding.audit(source, args[2], response)));
+                return 0;
+            }
+            if (args.length >= 2 && args.length <= 4 && args[0].equals("review-pilot-resume")) {
+                int port = args.length >= 3 ? Integer.parseInt(args[2]) : 0;
+                long duration = args.length == 4 ? Long.parseLong(args[3]) : 0;
+                try (var screen = PilotReviewScreen.resume(Path.of(args[1]), port)) {
+                    screen.start();
+                    out.println(screen.url());
+                    out.flush();
+                    try { if (duration > 0) Thread.sleep(duration); else Thread.currentThread().join(); }
+                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                }
+                return 0;
+            }
+            if (args.length >= 2 && args.length <= 4 && args[0].equals("review-pilot")) {
+                int port = args.length >= 3 ? Integer.parseInt(args[2]) : 0;
+                long duration = args.length == 4 ? Long.parseLong(args[3]) : 0;
+                try (var screen = PilotReviewScreen.open(Path.of(args[1]), port)) {
+                    screen.start();
+                    out.println(screen.url());
+                    out.flush();
+                    try { if (duration > 0) Thread.sleep(duration); else Thread.currentThread().join(); }
+                    catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
+                }
+                return 0;
+            }
+            if (args.length >= 4 && args.length <= 6 && args[0].equals("review-screen")) {
+                int port = args.length >= 5 ? Integer.parseInt(args[4]) : 0;
+                long duration = args.length == 6 ? Long.parseLong(args[5]) : 0;
+                try (var screen = ReviewScreen.open(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), port)) {
+                    screen.start();
+                    out.println(screen.url());
+                    out.flush();
+                    try {
+                        if (duration > 0) Thread.sleep(duration);
+                        else Thread.currentThread().join();
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
                 return 0;
             }
             if (args.length == 2 && args[0].equals("live-check")) {
