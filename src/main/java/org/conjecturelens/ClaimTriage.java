@@ -3,6 +3,8 @@ package org.conjecturelens;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -105,5 +107,7 @@ final class ClaimTriage {
             "escalationRate", rate(escalations, cases.size()), "fullySupportedEscalated", fullEscalated,
             "representativeWeakPassed", errors);
     }
-    private static double rate(int numerator, int denominator) { return denominator == 0 ? 0.0 : (double) numerator / denominator; }
+    private static BigDecimal rate(int numerator, int denominator) {
+        return denominator == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(numerator).divide(BigDecimal.valueOf(denominator), 6, RoundingMode.HALF_UP);
+    }
 }
