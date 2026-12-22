@@ -51,7 +51,7 @@ final class ClaimTriageExperimental {
     static Map<String, Object> report(List<ClaimTriage.CaseData> cases) {
         return object("schemaVersion", 1, "status", "offline-claim-triage-experimental", "optIn", true,
             "defaultRule", "frozen-triage-rule", "cases", cases.size(), "semanticSupport", "unverified",
-            "modelCostClaims", "none; offline proxy only", "baselines", List.of(
+            "modelCostClaims", "none; offline proxy only", "decisions", cases.stream().map(c -> evaluate(c).fields()).toList(), "baselines", List.of(
                 policy("frozen-triage-rule", cases, c -> "accept".equals(ClaimTriage.evaluate(c).decision())),
                 policy("experimental-time-quantity", cases, c -> "accept".equals(evaluate(c).decision())),
                 policy("always-escalate", cases, c -> false)));
