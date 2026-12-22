@@ -31,3 +31,6 @@ the last segments. The dependency-free regression covers that case, token
 bounds, overlap, stable tie ordering, and fail-closed inputs. The evaluator can
 write raw entailment/contradiction scores to a caller-specified private artifact
 for threshold diagnosis; that artifact is not committed.
+
+Split-case reporting is derived from the original sentence's actual pair-token
+budget, so segments placed in separate chunks are counted correctly.

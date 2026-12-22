@@ -3,7 +3,7 @@
 import copy, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from task0100_scifact_chunked_eval import lexical_rank, make_chunks
+from task0100_scifact_chunked_eval import lexical_rank, make_chunks, split_sentence_ids
 
 class FakeTokenizer:
     def __call__(self, passage, claim, add_special_tokens=True, truncation=False, **kwargs):
@@ -25,6 +25,7 @@ assert [x[2] for x in ordering] == [0, 1], 'equal-score ranking must preserve so
 final_words = [f'word{i}' for i in range(40)]
 final_source = 'Title: Final split\nAbstract:\n[0] Intro.\n[1] ' + ' '.join(final_words)
 final_chunks = make_chunks(FakeTokenizer(), 'x', final_source, budget=18, overlap=1)
+assert split_sentence_ids(FakeTokenizer(), 'x', final_source, budget=18) == [1]
 assert all(chunk['tokenCount'] <= 18 for chunk in final_chunks)
 recovered = set()
 for chunk in final_chunks:

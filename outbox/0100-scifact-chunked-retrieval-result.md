@@ -71,9 +71,13 @@ Independent recomputation matched the evaluator: the chunk arm had 5/102
 supported cases accepted versus 1/102 for the baseline, with all 52 CONTRADICT
 and 86 NEI claim-level cases escalated in both arms. Retrieval recall remained
 142/147 annotated cases, with 93 `NEI_CONTEXT` cases excluded. Recall is
-sentence-ID overlap only, not full evidence coverage for split segments. No
-split-sentence case occurred in these 240 frozen inputs (`splitSentenceCaseCount`
-0); the final-sentence split regression is synthetic and passes.
+sentence-ID overlap only, not full evidence coverage for split segments. The
+initial corrected report used an insufficient per-chunk split detector; this
+follow-up derives the count from each original sentence's actual tokenizer pair
+budget. The authoritative count is still zero split sentences in these 240
+frozen inputs, and the final-sentence split regression passes with segments
+emitted in separate chunks. The first report is historical; this corrected
+metadata is authoritative.
 
 Raw entailment/contradiction values for both arms were written to the private
 local artifact `/tmp/scifact-0098/work/task0100-raw-scores-fixed.json` for future

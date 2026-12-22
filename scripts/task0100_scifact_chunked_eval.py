@@ -42,6 +42,14 @@ def pair_token_count(tokenizer, claim: str, passage: str) -> int:
     return len(ids[0] if ids and isinstance(ids[0], list) else ids)
 
 
+def split_sentence_ids(tokenizer, claim: str, source: str, budget: int = TOKEN_BUDGET):
+    """Return original IDs whose unpartitioned sentence exceeds the pair budget."""
+    title, rows = source_sentences(source)
+    return [sid for sid, text in rows
+            if pair_token_count(tokenizer, claim,
+                                title + '\nAbstract:\n' + f'[{sid}] {text}') > budget]
+
+
 def make_chunks(tokenizer, claim: str, source: str, budget: int = TOKEN_BUDGET, overlap: int = OVERLAP):
     title, rows = source_sentences(source)
     # Preserve an overlong sentence exactly by partitioning its original word
@@ -246,9 +254,10 @@ def main():
             'wholeAbstract': baseline_scores, 'chunked': chunk_scores,
         }, indent=2) + '\n')
     split_case_ids = sorted(
-        case_id for case_id, plan in chunk_plan.items()
-        if any(len(set(chunk['sentenceIds'])) == 1 and len(chunk['sentenceIds']) > 1
-               for chunk in plan['allChunks'])
+        case_id for case_id, case in ((case['id'], case) for case in cases)
+        if split_sentence_ids(tokenizer,
+                              re.sub(r'\s*\[[^\]]+\]', '', case['claim']).strip(),
+                              case['evidenceText'])
     )
     output = {
         'status': 'offline-scifact-chunked-eval', 'model': MODEL_ID, 'revision': MODEL_REVISION,
