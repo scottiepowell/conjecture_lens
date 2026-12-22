@@ -37,7 +37,8 @@ Validation performed:
 - `mvn -B clean verify` (exact main-target CI is required below)
 - `git diff --check`
 
-The local Maven command may be unavailable in the controller shell; the draft
-PR’s hosted Windows/Linux checks are the authoritative main-target build
-validation. No provider calls, downloads, spending, live configuration changes,
-or deployment occurred.
+Hosted run [51089363931](https://github.com/scottiepowell/conjecture_lens/actions/runs/51089363931) passed both `package-and-smoke` and `Playwright review smoke` on the exact main-target PR head `b9dfb183224160af4fb4deeef4bd8871ea5d68a7`.
+
+`mvn -B clean verify` could not run locally because Maven is not installed. The hosted Windows job ran the repository's Java 21 offline tests and packaging smoke, and the hosted Linux job ran the packaged browser smoke.
+
+No provider calls, downloads, spending, live configuration changes, or deployment occurred.
