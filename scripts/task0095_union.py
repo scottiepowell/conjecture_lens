@@ -22,9 +22,15 @@ def report_decisions(path):
 
 def metrics(cs, ds):
     weak=[c for c in cs if c["expectedLabel"]!="fully-supported"]
-    wp=sum(d=="accept" and c["expectedLabel"]!="fully-supported" for c,d in zip(cs,ds))
+    misses=sum(d=="accept" and c["expectedLabel"]!="fully-supported" for c,d in zip(cs,ds))
+    caught=sum(d=="escalate" and c["expectedLabel"]!="fully-supported" for c,d in zip(cs,ds))
     esc=sum(d=="escalate" for d in ds); full=sum(d=="escalate" and c["expectedLabel"]=="fully-supported" for c,d in zip(cs,ds))
-    return {"weakPassed":wp,"weakDenominator":len(weak),"weakPassRate":wp/len(weak),"escalations":esc,"escalationRate":esc/len(cs),"fullySupportedEscalated":full}
+    result={"weakDenominator":len(weak),"weakMisses":misses,"weakCaught":caught,
+            "weakMissRate":misses/len(weak),"weakCatchRate":caught/len(weak),
+            "escalations":esc,"escalationRate":esc/len(cs),"fullySupportedEscalated":full}
+    assert misses+caught == len(weak)
+    assert esc == caught+full
+    return result
 
 def pct(v,p):
     v=sorted(v); x=(len(v)-1)*p; lo,hi=math.floor(x),math.ceil(x)
