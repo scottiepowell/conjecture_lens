@@ -7,6 +7,10 @@ merged `main` at `f8db32677e1d3f257e38853e559bff3e81ad66d1`. Hosted run
 [51139332387](https://github.com/scottiepowell/conjecture_lens/actions/runs/51139332387)
 passed both Windows `package-and-smoke` and Linux `Playwright review smoke` on
 the code head `44a9cc51356fb26f54960df03a8bcd7c046a8dab`.
+The same checks passed again on mailbox-update head
+`5172863a2da6d59b0c6692e6886f94cb6bcf3822` in run
+[51139788737](https://github.com/scottiepowell/conjecture_lens/actions/runs/51139788737)
+after a hosted Chromium-install stall was cancelled and retried.
 
 The genuine offline measurement is implemented in
 `scripts/task0097_rule_first.py`, with fake-scorer coverage in
