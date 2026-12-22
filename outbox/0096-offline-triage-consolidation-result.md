@@ -2,7 +2,9 @@
 
 Status: completed; waiting for review
 
-Draft PR: pending creation against `main` after validation.
+Draft PR [#43](https://github.com/scottiepowell/conjecture_lens/pull/43) targets
+`main`. The current branch head before this outbox-only update was
+`03e3f72254d5db0892dbce65f6d3743061b41790`.
 
 The consolidation branch carries only the standalone offline triage rule,
 opt-in numeric variant, synthetic non-biological fixtures, optional already
