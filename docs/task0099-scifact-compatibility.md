@@ -24,21 +24,33 @@ Every policy fixture carries the constant schema placeholder `unsupported`;
 gold labels remain only in the private key.
 
 The corrected 240-claim run used the same pinned local model, threshold, full
-selected abstract, and three matched warmed repeats:
+selected abstract, and three matched warmed repeats. The rerun used the
+recovered offline CPU environment: Torch `2.5.1+cpu`, Transformers `4.47.1`,
+Safetensors `0.4.5`, and the existing model at
+`/home/codex/.local/share/conjecture-lens/task0094/model`. No packages or model
+files were downloaded; cached wheels were unpacked into a temporary isolated
+environment.
 
 | Arm/policy | Calls or outcome | Median | P95 |
 |---|---:|---:|---:|
 | Frozen rule | 8 escalations; 132/138 weak misses; 2/102 supported false escalations | — | — |
 | Numeric variant | 8 escalations; same counts | — | — |
 | NLI model alone | 239 escalations; 0/138 weak misses; 101/102 supported false escalations | — | — |
-| Eager union | 240 calls; exact decisions | 72.65 s | 77.64 s |
-| Rule-first union | 232 calls; exact decisions | 67.46 s | 75.87 s |
+| Eager union, prior run | 240 calls; exact decisions | 72.65 s | 77.64 s |
+| Rule-first union, prior run | 232 calls; exact decisions | 67.46 s | 75.87 s |
+| Eager union, recovered rerun | 240 calls; exact decisions | 83.12 s | 91.12 s |
+| Rule-first union, recovered rerun | 232 calls; exact decisions | 77.39 s | 82.84 s |
 
-The evaluator emits independent claim-level and claim-document metric sets. For
-the frozen rule, selected-document results are 2/97 annotated SUPPORT false
-escalations, 48/50 annotated CONTRADICT misses (2 caught), and 89/93
-`NEI_CONTEXT` accepts (4 escalations). These denominators are not interchangeable
-with claim-level 102/52/86 denominators.
+The evaluator emits independent claim-level and selected-document metric sets.
+For the recovered rerun, the frozen rule remains 8 escalations, 132/138
+claim-level weak misses, and 2/102 claim-level supported false escalations. Its
+selected-document results are 2/97 annotated SUPPORT false escalations, 48/50
+annotated CONTRADICT misses (2 caught), and 89/93 `NEI_CONTEXT` accepts (4
+escalations). NLI/union remain 239 escalations and 0/138 claim-level weak
+misses; at selected-document level they have 96/97 annotated SUPPORT false
+escalations, 0/50 annotated CONTRADICT misses, and 0/93 `NEI_CONTEXT` accepts.
+These denominators are not interchangeable with claim-level 102/52/86
+denominators.
 
 Rule-first saved eight measured model invocations, about 3.3% of the 240-case
 work, with a roughly 7% median elapsed reduction. Because the model and rule
