@@ -37,7 +37,11 @@ Validation performed:
 - `mvn -B clean verify` (exact main-target CI is required below)
 - `git diff --check`
 
-Hosted run [51090456924](https://github.com/scottiepowell/conjecture_lens/actions/runs/51090456924) passed both `package-and-smoke` and `Playwright review smoke` on the exact main-target PR head `d26a25a2462b3868a3370e13c7c809d74c8cfd7f`.
+The first run on final head `53637e992c51a91a7ffe1ff361cfc01f388616d`
+had a transient Windows `ReviewPilotScreenTest` loopback `ConnectException`;
+compilation and the other 40 selected tests passed, and Linux Playwright passed.
+Rerun [51090957243](https://github.com/scottiepowell/conjecture_lens/actions/runs/51090957243)
+passed both `package-and-smoke` and `Playwright review smoke` on that same head.
 
 `mvn -B clean verify` could not run locally because Maven is not installed. The hosted Windows job ran the repository's Java 21 offline tests and packaging smoke, and the hosted Linux job ran the packaged browser smoke.
 
