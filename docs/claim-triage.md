@@ -1,3 +1,5 @@
+> **Consolidated note:** This historical task note is superseded for summary metrics by `docs/offline-triage-consolidated.md`; in older wording, “weak passed” means accepted weak claims (weak misses).
+
 # Offline claim triage baseline
 
 Task 0090 adds a standalone deterministic screen for deciding whether a claim

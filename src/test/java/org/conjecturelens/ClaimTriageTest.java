@@ -43,6 +43,11 @@ final class ClaimTriageTest {
         for (var policy : report.getAsJsonArray("baselines")) {
             assertTrue(policy.getAsJsonObject().has("weakDenominator"));
             assertTrue(policy.getAsJsonObject().has("weakPassRate"));
+            assertTrue(policy.getAsJsonObject().has("weakMisses"));
+            assertTrue(policy.getAsJsonObject().has("weakCaught"));
+            assertEquals(policy.getAsJsonObject().get("weakDenominator").getAsInt(),
+                policy.getAsJsonObject().get("weakMisses").getAsInt()
+                    + policy.getAsJsonObject().get("weakCaught").getAsInt());
             assertTrue(policy.getAsJsonObject().has("escalations"));
             assertTrue(policy.getAsJsonObject().has("fullySupportedEscalated"));
         }

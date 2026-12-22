@@ -1,3 +1,5 @@
+> **Consolidated note:** This historical task note is superseded for summary metrics by `docs/offline-triage-consolidated.md`; in older wording, “weak passed” means accepted weak claims (weak misses).
+
 # Opt-in time and quantity triage experiment
 
 Task 0092 adds an experimental CLI without changing the frozen

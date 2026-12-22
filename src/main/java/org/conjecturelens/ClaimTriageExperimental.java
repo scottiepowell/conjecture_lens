@@ -65,8 +65,13 @@ final class ClaimTriageExperimental {
             if (weak) { weakTotal++; if (pass) { weakPassed++; if (errors.size() < 3) errors.add(item.id()); } }
             if (!pass) { escalations++; if (!weak) fullEscalated++; }
         }
-        return object("name", name, "weakPassed", weakPassed, "weakDenominator", weakTotal,
-            "weakPassRate", weakTotal == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(weakPassed).divide(BigDecimal.valueOf(weakTotal), 6, RoundingMode.HALF_UP),
+        int weakCaught = weakTotal - weakPassed;
+        return object("name", name,
+            // Retain legacy fields, but expose canonical miss/caught names.
+            "weakPassed", weakPassed, "weakPassRate", weakTotal == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(weakPassed).divide(BigDecimal.valueOf(weakTotal), 6, RoundingMode.HALF_UP),
+            "weakMisses", weakPassed, "weakMissRate", weakTotal == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(weakPassed).divide(BigDecimal.valueOf(weakTotal), 6, RoundingMode.HALF_UP),
+            "weakCaught", weakCaught, "weakCatchRate", weakTotal == 0 ? BigDecimal.ZERO : BigDecimal.valueOf(weakCaught).divide(BigDecimal.valueOf(weakTotal), 6, RoundingMode.HALF_UP),
+            "weakDenominator", weakTotal,
             "escalations", escalations, "escalationRate", BigDecimal.valueOf(escalations).divide(BigDecimal.valueOf(cases.size()), 6, RoundingMode.HALF_UP),
             "fullySupportedEscalated", fullEscalated, "representativeWeakPassed", errors);
     }

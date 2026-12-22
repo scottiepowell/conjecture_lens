@@ -102,8 +102,14 @@ final class ClaimTriage {
             if (weak) { weakTotal++; if (pass) { passedWeak++; if (errors.size() < 3) errors.add(item.id()); } }
             if (!pass) { escalations++; if (!weak) fullEscalated++; }
         }
-        return object("name", name, "weakPassed", passedWeak, "weakDenominator", weakTotal,
-            "weakPassRate", rate(passedWeak, weakTotal), "escalations", escalations,
+        int weakCaught = weakTotal - passedWeak;
+        return object("name", name,
+            // Legacy names remain for consumers of the standalone command. The
+            // explicit names below are canonical: a weak pass is a weak miss.
+            "weakPassed", passedWeak, "weakPassRate", rate(passedWeak, weakTotal),
+            "weakMisses", passedWeak, "weakMissRate", rate(passedWeak, weakTotal),
+            "weakCaught", weakCaught, "weakCatchRate", rate(weakCaught, weakTotal),
+            "weakDenominator", weakTotal, "escalations", escalations,
             "escalationRate", rate(escalations, cases.size()), "fullySupportedEscalated", fullEscalated,
             "representativeWeakPassed", errors);
     }

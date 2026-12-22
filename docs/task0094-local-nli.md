@@ -1,3 +1,5 @@
+> **Consolidated note:** This historical task note is superseded for summary metrics by `docs/offline-triage-consolidated.md`; in older wording, “weak passed” means accepted weak claims (weak misses).
+
 # Task 0094 local NLI benchmark
 
 This is an opt-in offline benchmark only. It does not alter Conjecture Lens

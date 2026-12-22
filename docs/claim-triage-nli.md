@@ -1,3 +1,5 @@
+> **Consolidated note:** This historical task note is superseded for summary metrics by `docs/offline-triage-consolidated.md`; in older wording, “weak passed” means accepted weak claims (weak misses).
+
 # Task 0093 local NLI comparison plan
 
 The fresh set is frozen at `fixtures/task0093/fresh-16.json`: sixteen
