@@ -45,7 +45,7 @@ final class ClaimTriage {
         JsonObject root = WireJson.parse(Files.readString(path));
         if (!root.keySet().equals(Set.of("version", "cases")) || root.get("version").getAsInt() != 1 || !root.get("cases").isJsonArray()) throw new Failure(Failure.Code.INVALID_FIXTURE);
         JsonArray array = root.getAsJsonArray("cases");
-        if (array.size() < 6 || array.size() > 12) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        if (array.size() < 6 || array.size() > 32) throw new Failure(Failure.Code.INVALID_FIXTURE);
         var result = new ArrayList<CaseData>(); var ids = new HashSet<String>();
         for (var element : array) {
             if (!element.isJsonObject()) throw new Failure(Failure.Code.INVALID_FIXTURE);

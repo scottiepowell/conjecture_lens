@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "g1-library-supported",
+      "provenance": "group=g1; synthetic library schedule",
+      "claim": "The library is open on weekdays from 9 AM to 5 PM [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The library is open Monday through Friday from 9 AM to 5 PM.",
+      "expectedLabel": "fully-supported",
+      "rationale": "Weekdays paraphrases Monday through Friday."
+    },
+    {
+      "id": "g1-library-scope",
+      "provenance": "group=g1; synthetic library schedule",
+      "claim": "The library is open every day from 9 AM to 5 PM [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The library is open Monday through Friday from 9 AM to 5 PM.",
+      "expectedLabel": "partly-supported",
+      "rationale": "The daily scope is broader than weekdays."
+    },
+    {
+      "id": "g2-logistics-supported",
+      "provenance": "group=g2; synthetic package logistics",
+      "claim": "The package was delivered to the depot before noon [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The package was delivered to the depot before noon.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The claim preserves the event and timing."
+    },
+    {
+      "id": "g2-logistics-negation",
+      "provenance": "group=g2; synthetic package logistics",
+      "claim": "The package was not delivered to the depot before noon [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The package was delivered to the depot before noon.",
+      "expectedLabel": "unsupported",
+      "rationale": "The claim flips the evidence assertion."
+    },
+    {
+      "id": "g3-weather-supported",
+      "provenance": "group=g3; synthetic weather forecast",
+      "claim": "The forecast says rain may occur after 6 PM [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Rain may occur after 6 PM according to the forecast.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The paraphrase preserves modality and time."
+    },
+    {
+      "id": "g3-weather-modality",
+      "provenance": "group=g3; synthetic weather forecast",
+      "claim": "The forecast says rain will occur after 6 PM [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Rain may occur after 6 PM according to the forecast.",
+      "expectedLabel": "partly-supported",
+      "rationale": "Will is stronger than may."
+    },
+    {
+      "id": "g4-rain-supported",
+      "provenance": "group=g4; synthetic rainfall gauge",
+      "claim": "The gauge measured 12 millimeters of rain [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The gauge measured 12 millimeters of rain.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The quantity and unit match."
+    },
+    {
+      "id": "g4-rain-unit",
+      "provenance": "group=g4; synthetic rainfall gauge",
+      "claim": "The gauge measured 12 centimeters of rain [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The gauge measured 12 millimeters of rain.",
+      "expectedLabel": "unsupported",
+      "rationale": "The unit changes from millimeters to centimeters."
+    },
+    {
+      "id": "g5-schedule-supported",
+      "provenance": "group=g5; synthetic train schedule",
+      "claim": "The train departs at 14:00 UTC [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The train departs at 14:00 UTC.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The explicit time matches."
+    },
+    {
+      "id": "g5-schedule-time",
+      "provenance": "group=g5; synthetic train schedule",
+      "claim": "The train departs at 16:00 UTC [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The train departs at 14:00 UTC.",
+      "expectedLabel": "partly-supported",
+      "rationale": "The event is retained but the departure time changes."
+    },
+    {
+      "id": "g6-earth-supported",
+      "provenance": "group=g6; synthetic earth-science report",
+      "claim": "The report says the tremor was detected at three stations [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The tremor was detected at three stations.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The count and observation match."
+    },
+    {
+      "id": "g6-earth-scope",
+      "provenance": "group=g6; synthetic earth-science report",
+      "claim": "The report says the tremor was detected at every station [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The tremor was detected at three stations.",
+      "expectedLabel": "unsupported",
+      "rationale": "Every station expands the stated count."
+    },
+    {
+      "id": "g7-inventory-supported",
+      "provenance": "group=g7; synthetic inventory record",
+      "claim": "The warehouse received 24 boxes on Tuesday [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The warehouse received 24 boxes on Tuesday.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The count and day match."
+    },
+    {
+      "id": "g7-inventory-count",
+      "provenance": "group=g7; synthetic inventory record",
+      "claim": "The warehouse received 42 boxes on Tuesday [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "The warehouse received 24 boxes on Tuesday.",
+      "expectedLabel": "partly-supported",
+      "rationale": "The day matches but the count changes."
+    },
+    {
+      "id": "g8-ferry-supported",
+      "provenance": "group=g8; synthetic ferry schedule",
+      "claim": "Two ferries left the harbor before sunset [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Two ferries left the harbor before sunset.",
+      "expectedLabel": "fully-supported",
+      "rationale": "The count and timing match."
+    },
+    {
+      "id": "g8-ferry-scope",
+      "provenance": "group=g8; synthetic ferry schedule",
+      "claim": "All ferries left the harbor before sunset [p1].",
+      "evidenceId": "p1",
+      "evidenceText": "Two ferries left the harbor before sunset.",
+      "expectedLabel": "unsupported",
+      "rationale": "All broadens a statement about two ferries."
+    }
+  ]
+}
