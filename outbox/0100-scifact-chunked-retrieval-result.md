@@ -85,6 +85,13 @@ Validation:
 - `python3 scripts/test_task0100_metrics.py ... task0100-decisions-fixed.json` — pass; metrics match.
 - Exact 240-case evaluator rerun — pass; `reserveAccessed=false`.
 
-The corrected commit and hosted CI result will be recorded after the PR is
-retargeted to `main`. No reserve analysis, provider calls, downloads, spending,
-live routing, deployment, or merge occurred.
+The correction is commit `c554cf070b794d286d6a966a557c0367d8733e35` on
+`codex/task0100-scifact-chunking`, pushed to `origin`, and PR47 remains draft
+and unmerged, now based on `main`. Hosted validation run
+[`51201003997`](https://github.com/scottiepowell/conjecture_lens/actions/runs/51201003997)
+passed both `package-and-smoke` and `Playwright review smoke` after the
+retarget. The PR contains exactly the six Task 0100 files. Local Maven was not
+available in this controller shell; the hosted Java 21 package-and-smoke job is
+the clean-build and packaged offline replay evidence. No reserve analysis,
+provider calls, downloads, spending, live routing, deployment, or merge
+occurred.
