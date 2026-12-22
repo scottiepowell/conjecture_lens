@@ -21,7 +21,7 @@ final class ClaimTriageExperimental {
     private record QuantityValue(BigDecimal value, String dimension) {}
 
     static ClaimTriage.Decision evaluate(ClaimTriage.CaseData item) {
-        var reasons = new ArrayList<String>();
+        var reasons = new ArrayList<String>(ClaimTriage.evaluate(item).reasons());
         List<TimeValue> claimTimes = times(item.claim()), evidenceTimes = times(item.evidenceText());
         if (!claimTimes.isEmpty()) {
             if (evidenceTimes.isEmpty()) reasons.add("time-not-in-evidence");
@@ -45,7 +45,7 @@ final class ClaimTriageExperimental {
         }
         reasons = new ArrayList<>(new LinkedHashSet<>(reasons));
         return new ClaimTriage.Decision(item.id(), reasons.isEmpty() ? "accept" : "escalate", List.copyOf(reasons),
-            "opt-in explicit time/quantity consistency only; semantic support and negation remain unverified");
+            "opt-in frozen triage plus explicit time/quantity consistency; semantic support and negation remain unverified");
     }
 
     static Map<String, Object> report(List<ClaimTriage.CaseData> cases) {
