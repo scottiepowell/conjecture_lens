@@ -2,6 +2,12 @@
 
 Status: completed; waiting for review
 
+Draft PR [#44](https://github.com/scottiepowell/conjecture_lens/pull/44) targets
+merged `main` at `f8db32677e1d3f257e38853e559bff3e81ad66d1`. Hosted run
+[51139332387](https://github.com/scottiepowell/conjecture_lens/actions/runs/51139332387)
+passed both Windows `package-and-smoke` and Linux `Playwright review smoke` on
+the code head `44a9cc51356fb26f54960df03a8bcd7c046a8dab`.
+
 The genuine offline measurement is implemented in
 `scripts/task0097_rule_first.py`, with fake-scorer coverage in
 `scripts/test_task0097_rule_first.py`. The eager arm scores every fixture case;
