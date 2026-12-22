@@ -2,6 +2,12 @@
 
 Status: completed; waiting for review
 
+Draft PR [#45](https://github.com/scottiepowell/conjecture_lens/pull/45) is
+stacked on PR #44's branch and leaves PR #44 unmerged. Hosted run
+[51149137744](https://github.com/scottiepowell/conjecture_lens/actions/runs/51149137744)
+passed both Java 21 Windows/Linux checks on code head
+`c2350b6c39c6f81cff5cae05c678e06d98fe7420`.
+
 The SciFact adapter, frozen manifest, offline evaluator, and manifest test are
 ready for review. The manifest covers all 300 labeled dev claims: 240 measured
 and 60 untouched reserve. It uses connected cited-document groups, so no claim
