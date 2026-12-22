@@ -4,7 +4,7 @@ Status: completed; waiting for review
 
 Draft PR [#43](https://github.com/scottiepowell/conjecture_lens/pull/43) targets
 `main`. The current branch head before this outbox-only update was
-`14d9f92ee4ea517e485c6a0df6da2fdd1059fe4e`.
+`d26a25a2462b3868a3370e13c7c809d74c8cfd7f`.
 
 The consolidation branch carries only the standalone offline triage rule,
 opt-in numeric variant, synthetic non-biological fixtures, optional already
@@ -37,7 +37,7 @@ Validation performed:
 - `mvn -B clean verify` (exact main-target CI is required below)
 - `git diff --check`
 
-Hosted run [51089981619](https://github.com/scottiepowell/conjecture_lens/actions/runs/51089981619) passed both `package-and-smoke` and `Playwright review smoke` on the exact main-target PR head `14d9f92ee4ea517e485c6a0df6da2fdd1059fe4e`.
+Hosted run [51090456924](https://github.com/scottiepowell/conjecture_lens/actions/runs/51090456924) passed both `package-and-smoke` and `Playwright review smoke` on the exact main-target PR head `d26a25a2462b3868a3370e13c7c809d74c8cfd7f`.
 
 `mvn -B clean verify` could not run locally because Maven is not installed. The hosted Windows job ran the repository's Java 21 offline tests and packaging smoke, and the hosted Linux job ran the packaged browser smoke.
 
