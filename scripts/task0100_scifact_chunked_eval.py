@@ -93,7 +93,10 @@ def make_chunks(tokenizer, claim: str, source: str, budget: int = TOKEN_BUDGET, 
         if count > budget:
             raise AssertionError('chunk builder produced an oversized passage')
         chunks.append({'sentenceIds': [sid for sid, _ in chosen], 'text': passage, 'tokenCount': count})
-        if chosen[-1][0] == rows[-1][0]:
+        # Stop by expanded-row position, not sentence ID. An overlong final
+        # sentence can produce multiple rows with the same original ID.
+        chosen_end = start + len(chosen)
+        if chosen_end == len(rows):
             break
         # A one-sentence chunk cannot overlap itself without looping. In that
         # boundary case advance one sentence and record the bounded chunk; all
@@ -168,6 +171,8 @@ def main():
     parser.add_argument('model_dir', type=Path)
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--decisions-out', type=Path)
+    parser.add_argument('--scores-out', type=Path,
+                        help='private raw entailment/contradiction artifact')
     args = parser.parse_args()
     cases, key_rows, labels, pair_labels = load_cases(args.fixture, args.answer_key)
     import torch, transformers, safetensors
@@ -195,11 +200,13 @@ def main():
     baseline_runs, chunk_runs = [], []
     final = None
     for repeat in range(args.repeats):
-        baseline = {}; chunked = {}; baseline_calls = 0; chunk_calls = 0
+        baseline = {}; chunked = {}; baseline_scores = {}; chunk_scores = {}
+        baseline_calls = 0; chunk_calls = 0
         started = time.perf_counter_ns()
         for case in cases:
             claim = re.sub(r'\s*\[[^\]]+\]', '', case['claim']).strip()
             ent, contra = score(case['evidenceText'], claim); baseline_calls += 1
+            baseline_scores[case['id']] = {'entailment': ent, 'contradiction': contra}
             baseline[case['id']] = classify(ent, contra)
         baseline_elapsed = (time.perf_counter_ns() - started) / 1e6
         started = time.perf_counter_ns()
@@ -207,6 +214,10 @@ def main():
             claim = re.sub(r'\s*\[[^\]]+\]', '', case['claim']).strip()
             scores = [score(chunk['text'], claim) for chunk in chunk_plan[case['id']]['selected']]
             chunk_calls += len(scores)
+            chunk_scores[case['id']] = [
+                {'entailment': ent, 'contradiction': contra}
+                for ent, contra in scores
+            ]
             max_ent = max(value[0] for value in scores)
             max_contra = max(value[1] for value in scores)
             chunked[case['id']] = classify(max_ent, max_contra)
@@ -227,6 +238,18 @@ def main():
     if args.decisions_out:
         args.decisions_out.parent.mkdir(parents=True, exist_ok=True)
         args.decisions_out.write_text(json.dumps({'wholeAbstract': baseline, 'chunked': chunked}, indent=2) + '\n')
+    if args.scores_out:
+        args.scores_out.parent.mkdir(parents=True, exist_ok=True)
+        args.scores_out.write_text(json.dumps({
+            'status': 'private-raw-scores', 'model': MODEL_ID,
+            'revision': MODEL_REVISION, 'caseCount': len(cases),
+            'wholeAbstract': baseline_scores, 'chunked': chunk_scores,
+        }, indent=2) + '\n')
+    split_case_ids = sorted(
+        case_id for case_id, plan in chunk_plan.items()
+        if any(len(set(chunk['sentenceIds'])) == 1 and len(chunk['sentenceIds']) > 1
+               for chunk in plan['allChunks'])
+    )
     output = {
         'status': 'offline-scifact-chunked-eval', 'model': MODEL_ID, 'revision': MODEL_REVISION,
         'caseCount': len(cases), 'reserveCases': 60, 'reserveAccessed': False,
@@ -234,10 +257,15 @@ def main():
         'aggregation': 'max entailment and max contradiction across selected chunks; same 0.90/0.20 classifier thresholds',
         'runtime': {'python': platform.python_version(), 'torch': torch.__version__, 'transformers': transformers.__version__, 'safetensors': safetensors.__version__, 'cpuThreads': torch.get_num_threads()},
         'arms': {'wholeAbstractTruncation': {'runs': baseline_runs, 'calls': baseline_runs[0]['calls'], 'medianMs': statistics.median(r['elapsedMs'] for r in baseline_runs)}, 'rankedChunks': {'runs': chunk_runs, 'calls': chunk_runs[0]['calls'], 'medianMs': statistics.median(r['elapsedMs'] for r in chunk_runs)}},
-        'retrievalRecall': recall,
+        'retrievalRecall': {**recall, 'matchUnit': 'sentence-ID overlap; not full split-segment coverage'},
         'metrics': {'wholeAbstractTruncation': metric_bundle(cases, baseline, labels, pair_labels), 'rankedChunks': metric_bundle(cases, chunked, labels, pair_labels)},
-        'chunkStats': {'min': min(len(v['allChunks']) for v in chunk_plan.values()), 'max': max(len(v['allChunks']) for v in chunk_plan.values()), 'selectedPerCase': TOP_K},
-        'limitations': ['retrieval ranking is lexical and label-blind', 'NEI_CONTEXT has no annotated rationale and is reported separately', 'whole-abstract arm intentionally preserves the prior truncation baseline', 'no reserve analysis or tuning'],
+        'chunkStats': {
+            'min': min(len(v['allChunks']) for v in chunk_plan.values()),
+            'max': max(len(v['allChunks']) for v in chunk_plan.values()),
+            'selectedPerCase': TOP_K,
+            'splitSentenceCaseCount': len(split_case_ids),
+        },
+        'limitations': ['retrieval ranking is lexical and label-blind', 'retrieval recall is sentence-ID overlap, not proof that every split segment was selected', 'NEI_CONTEXT has no annotated rationale and is reported separately', 'whole-abstract arm intentionally preserves the prior truncation baseline', 'no reserve analysis or tuning'],
     }
     print(json.dumps(output, separators=(',', ':')))
 

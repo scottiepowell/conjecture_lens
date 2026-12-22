@@ -18,7 +18,16 @@ maximum contradiction score across those chunks and applies the existing 0.90
 entailment and 0.20 contradiction thresholds.
 
 Gold rationale IDs are consulted only after ranking to calculate retrieval recall.
-Claims with no annotated selected-document context are reported as `NEI_CONTEXT`
-and excluded from the recall denominator. Results report both claim-level and
+That recall is sentence-ID overlap: when an original sentence is split into
+segments, a hit does not prove that every segment was retrieved. Claims with no
+annotated selected-document context are reported as `NEI_CONTEXT` and excluded
+from the recall denominator. Results report both claim-level and
 selected-document denominators, actual model calls, elapsed time, and misses or
 false escalations. More calls or better quality do not imply a speedup.
+
+The planner terminates by expanded-row position rather than original sentence
+ID, so a final overlong sentence split into multiple segments cannot truncate
+the last segments. The dependency-free regression covers that case, token
+bounds, overlap, stable tie ordering, and fail-closed inputs. The evaluator can
+write raw entailment/contradiction scores to a caller-specified private artifact
+for threshold diagnosis; that artifact is not committed.

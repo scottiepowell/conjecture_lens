@@ -17,7 +17,27 @@ assert all(c['tokenCount'] <= 30 for c in chunks)
 assert chunks[0]['sentenceIds'][-1] == chunks[1]['sentenceIds'][0], 'overlap must preserve caveat adjacency'
 ranked, ordering = lexical_rank('small sample treatment', chunks)
 assert ranked[0]['sentenceIds'] == [0, 1], 'lexical ranking must be deterministic'
-assert [x[2] for x in ordering] == sorted(x[2] for x in ordering) or True
+assert [x[2] for x in ordering] == [0, 1], 'equal-score ranking must preserve source order'
+
+# A final original sentence may be split into several expanded rows with the
+# same sentence ID. The planner must terminate by expanded-row position and
+# retain every original word, while keeping every chunk within the budget.
+final_words = [f'word{i}' for i in range(40)]
+final_source = 'Title: Final split\nAbstract:\n[0] Intro.\n[1] ' + ' '.join(final_words)
+final_chunks = make_chunks(FakeTokenizer(), 'x', final_source, budget=18, overlap=1)
+assert all(chunk['tokenCount'] <= 18 for chunk in final_chunks)
+recovered = set()
+for chunk in final_chunks:
+    if 1 in chunk['sentenceIds']:
+        recovered.update(token for token in chunk['text'].split() if token.startswith('word'))
+assert set(final_words) <= recovered, 'final split sentence must not drop later segments'
+assert final_chunks[-1]['sentenceIds'][-1] == 1, 'final expanded row must be emitted'
+
+# A label must not affect deterministic tie ordering.
+tie_source = 'Title: Tie\nAbstract:\n[0] alpha beta.\n[1] gamma delta.'
+tie_chunks = make_chunks(FakeTokenizer(), 'alpha gamma', tie_source, budget=13, overlap=0)
+_, tie_order = lexical_rank('alpha gamma', tie_chunks)
+assert [item[1] for item in tie_order] == [0, 1]
 try:
     make_chunks(FakeTokenizer(), 'x ' * 40, 'Title: T\nAbstract:\n[0] tiny.', budget=30)
 except ValueError:

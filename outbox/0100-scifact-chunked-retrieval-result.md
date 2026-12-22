@@ -49,3 +49,42 @@ Offline checks passed:
 The new inbox prompt, evaluator, tests, and matching outbox are ready for review.
 No reserve tuning, UI work, live calls, downloads, spending, merge, or deploy was
 performed.
+
+## PR47 review correction
+
+The chunk planner previously stopped when the last selected row had the same
+original sentence ID as the final row. That could omit later segments when the
+final original sentence was split. It now stops by expanded-row position. A
+regression uses an overlong final sentence and verifies that every original word
+is recovered, every chunk remains within budget, overlap is stable, and lexical
+tie ordering remains deterministic. The vacuous `or True` assertion was removed.
+
+The exact 240-case rerun after the fix used the same fixture, answer key, model
+revision, and 60-case untouched reserve:
+
+| Arm | Calls | Elapsed | Claim result | Selected-document result |
+|---|---:|---:|---|---|
+| Whole abstract | 240 | 83.97 s | 0/138 weak misses; 101/102 supported false escalations | 0/143 weak misses; 96/97 supported false escalations |
+| Ranked chunks | 559 | 174.13 s | 0/138 weak misses; 97/102 supported false escalations | 0/143 weak misses; 92/97 supported false escalations |
+
+Independent recomputation matched the evaluator: the chunk arm had 5/102
+supported cases accepted versus 1/102 for the baseline, with all 52 CONTRADICT
+and 86 NEI claim-level cases escalated in both arms. Retrieval recall remained
+142/147 annotated cases, with 93 `NEI_CONTEXT` cases excluded. Recall is
+sentence-ID overlap only, not full evidence coverage for split segments. No
+split-sentence case occurred in these 240 frozen inputs (`splitSentenceCaseCount`
+0); the final-sentence split regression is synthetic and passes.
+
+Raw entailment/contradiction values for both arms were written to the private
+local artifact `/tmp/scifact-0098/work/task0100-raw-scores-fixed.json` for future
+threshold diagnosis and were not committed.
+
+Validation:
+
+- `python3 scripts/test_task0100_chunking.py` — pass.
+- `python3 scripts/test_task0100_metrics.py ... task0100-decisions-fixed.json` — pass; metrics match.
+- Exact 240-case evaluator rerun — pass; `reserveAccessed=false`.
+
+The corrected commit and hosted CI result will be recorded after the PR is
+retargeted to `main`. No reserve analysis, provider calls, downloads, spending,
+live routing, deployment, or merge occurred.
