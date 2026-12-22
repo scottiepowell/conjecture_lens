@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from task0099_scifact_adapter import select_context_doc
+from task0099_scifact_adapter import policy_fixture_label, select_context_doc
 
 base={'id': 7, 'claim':'A claim.', 'cited_doc_ids':[91, 12], 'evidence':{'91':[{'label':'SUPPORT','sentences':[0]}], '12':[{'label':'CONTRADICT','sentences':[1]}]}}
 assert select_context_doc(base)==12
@@ -17,3 +17,5 @@ except ValueError:
 else:
     raise AssertionError('missing cited context must fail closed')
 print('selection=pass label_invariant=pass missing_context=fail_closed')
+assert policy_fixture_label() == 'unsupported'
+print('policy_fixture_label=constant_placeholder')

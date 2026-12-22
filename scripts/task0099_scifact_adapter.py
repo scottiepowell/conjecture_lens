@@ -12,6 +12,10 @@ def select_context_doc(claim):
     if not cited: raise ValueError(f"claim {claim.get('id')} has no cited context")
     return min(int(doc_id) for doc_id in cited)
 
+def policy_fixture_label():
+    """Schema placeholder; private gold labels never enter a policy fixture."""
+    return 'unsupported'
+
 def main():
     ap=argparse.ArgumentParser(); ap.add_argument('claims_file',type=Path); ap.add_argument('corpus_file',type=Path); ap.add_argument('manifest',type=Path); ap.add_argument('fixture',type=Path); ap.add_argument('key',type=Path); a=ap.parse_args()
     manifest=json.loads(a.manifest.read_text()); claims={r['id']:r for r in rows(a.claims_file)}; corpus={r['doc_id']:r for r in rows(a.corpus_file)}
@@ -37,7 +41,10 @@ def main():
         doc=corpus[doc_id]
         # Full abstract text is identical input for every policy; answer keys stay separate.
         source='Title: '+doc['title']+'\nAbstract:\n'+'\n'.join(f'[{i}] {s}' for i,s in enumerate(doc['abstract']))
-        expected='fully-supported' if claim_gold=='SUPPORT' else 'unsupported'
+        # The packaged Java fixture schema requires a label, but no gold label
+        # is permitted in a policy input. This constant is deliberately not a
+        # scoring label; all gold labels remain only in the private key.
+        expected=policy_fixture_label()
         # The bracketed token is an existing source ID, not a generated claim
         # or a claim that the source supports the statement.
         input_claim=claim['claim'].rstrip()+f' [{doc_id}]'
