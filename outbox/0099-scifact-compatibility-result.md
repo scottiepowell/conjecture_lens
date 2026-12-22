@@ -4,8 +4,10 @@ Status: completed; waiting for review
 
 Draft PR [#46](https://github.com/scottiepowell/conjecture_lens/pull/46) is
 retargeted to `main`; PR #45 merged into the PR #44 branch while this task was
-in progress and was not modified by this task. The final hosted run will be
-recorded after this result is committed.
+in progress and was not modified by this task. Hosted run
+[51159553265](https://github.com/scottiepowell/conjecture_lens/actions/runs/51159553265)
+passed both Windows package-and-smoke and Playwright jobs for head
+`5e2f1891b07ffc188913c593f607aa3fdb528674`.
 
 Task 0098’s all-escalate finding is preserved. The new label-blind adapter and
 evaluator select `min(cited_doc_ids)` before inspecting gold labels, append only
@@ -44,9 +46,11 @@ Validation:
 
 - `python3 scripts/test_task0098_manifest.py`
 - `python3 scripts/test_task0099_compat.py`
-- `python3 scripts/test_task0099_metrics.py` (private decision artifact; independent recomputation)
+- `TASK0099_CLASSPATH=target/conjecture-lens-0.1.0.jar python3 scripts/test_task0099_cli_invariance.py`
+- `python3 scripts/test_task0099_metrics.py /tmp/scifact-0098/work/eval-fixture-v4.json /tmp/scifact-0098/work/answer-key-v4.json /tmp/scifact-0098/work/task0099-decisions-test.json` (independent recomputation)
 - Private label-blind adapter and NLI diagnosis on only the 240 frozen IDs.
 - `git diff --check` passed.
+- Java 21 `/tmp/traderlab-tools/apache-maven-3.9.11/bin/mvn clean verify` passed (196 tests); `python3 scripts/smoke.py target/conjecture-lens-0.1.0.jar` passed.
 - The full NLI evaluator could not be rerun in this controller because its prior
   private Python environment no longer has `torch`; no substitute model or
   network download was used.
