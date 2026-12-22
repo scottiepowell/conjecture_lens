@@ -2,6 +2,12 @@
 
 Status: completed; waiting for review
 
+Draft PR [#46](https://github.com/scottiepowell/conjecture_lens/pull/46) targets
+the existing PR #44 integration branch. PR #45 merged into that branch while
+this task was in progress; it was not modified by this task. Hosted run
+[51156449275](https://github.com/scottiepowell/conjecture_lens/actions/runs/51156449275)
+passed both Java 21 checks on code head `73815e6a37b995883ac0ed35c487dda24b4f4c69`.
+
 Task 0098’s all-escalate finding is preserved. The new label-blind adapter and
 evaluator select `min(cited_doc_ids)` before inspecting gold labels, append only
 that existing source ID to the rule-facing claim, and keep claim/document gold
