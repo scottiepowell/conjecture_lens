@@ -44,6 +44,10 @@ Rerun [51090957243](https://github.com/scottiepowell/conjecture_lens/actions/run
 passed both jobs on that same head. After recording this result, rerun
 [51094332249](https://github.com/scottiepowell/conjecture_lens/actions/runs/51094332249)
 also passed both jobs on branch head `83fb1fdb569c1ff37621b7bbc003ad245968f48b`.
+The final documentation head `119db06f8ce84fe9839826bb6d8e0f7928c9dbb5` was
+verified by hosted run
+[51096602210](https://github.com/scottiepowell/conjecture_lens/actions/runs/51096602210),
+with both jobs passing.
 
 `mvn -B clean verify` could not run locally because Maven is not installed. The hosted Windows job ran the repository's Java 21 offline tests and packaging smoke, and the hosted Linux job ran the packaged browser smoke.
 
