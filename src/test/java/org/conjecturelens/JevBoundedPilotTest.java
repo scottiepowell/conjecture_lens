@@ -91,7 +91,7 @@ final class JevBoundedPilotTest {
         Path quota = temp.resolve("quota.jsonl"); Fake quotaFake = new Fake();
         quotaFake.responses.add(new ProviderTransport.Response(402, "{\"error\":\"insufficient_quota\"}", "dec_quota", "insufficient_quota", null, null));
         var report = JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(1), quota, quotaFake, "synthetic", 1, true);
-        assertEquals(false, report.get("pending")); assertEquals(1, quotaFake.ids.size());
+        assertEquals(false, report.get("pending")); assertEquals(true, report.get("blocked")); assertEquals(1, quotaFake.ids.size());
         assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(1), quota, new Fake(), "synthetic", 1, true));
     }
 
@@ -124,7 +124,30 @@ final class JevBoundedPilotTest {
         completed.responses.add(new ProviderTransport.Response(200, body("b", MODEL_VERSION, "dec_b2", 200, 100, 0, "tokens"), "dec_b2", null, null, null));
         List<JevBoundedPilot.Case> both = List.of(pilotCase("case-a"), pilotCase("case-b"));
         JevBoundedPilot.run(both, normal, duplicate, completed, "synthetic", 1, true);
-        assertThrows(Failure.class, () -> JevBoundedPilot.run(both, normal, duplicate, new Fake(), "synthetic", 1, true));
+        Fake replay = new Fake();
+        var replayed = JevBoundedPilot.run(both, normal, duplicate, replay, "synthetic", 1, true);
+        assertEquals(0, replay.ids.size());
+        var rows = (List<?>) replayed.get("dispatches");
+        assertEquals(2, rows.size());
+        var first = (java.util.Map<?,?>) rows.getFirst();
+        assertEquals("case-a", first.get("id"));
+        assertInstanceOf(java.util.Map.class, first.get("probabilities"));
+    }
+
+    @Test void quotaStopsRemainingCasesAndLiveIsDisabled() throws Exception {
+        var a = approval(2); Path journal = temp.resolve("quota-stop.jsonl");
+        Fake fake = new Fake();
+        fake.responses.add(new ProviderTransport.Response(402, "{\"error\":\"insufficient_quota\"}", "dec_quota", "insufficient_quota", null, null));
+        fake.responses.add(new ProviderTransport.Response(200, body("b", MODEL_VERSION, "dec_b", 200, 100, 0, "tokens"), "dec_b", null, null, null));
+        var cases = List.of(pilotCase("case-a"), pilotCase("case-b"));
+        var report = JevBoundedPilot.run(cases, a, journal, fake, "synthetic", 1, true);
+        assertEquals(1, fake.ids.size());
+        assertEquals(true, report.get("blocked"));
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(cases, a, journal, fake, "synthetic", 1, true));
+        assertEquals(1, fake.ids.size());
+        var live = new JevBoundedPilot.ApprovalManifest(true, true, true, true, 1, 1000, 1000, 1);
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), live, temp.resolve("live.jsonl"), fake, "synthetic", 1, true));
+        assertEquals(1, fake.ids.size());
     }
 
     @Test void tornJournalAndModelDriftFailClosed() throws Exception {
