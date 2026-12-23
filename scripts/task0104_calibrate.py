@@ -48,8 +48,9 @@ def evaluate(scores, labels, claim_threshold, contradiction_cap, label_key):
     weak = sum(counts[name]['denominator'] for name in names if name != 'SUPPORT')
     weak_accepts = sum(counts[name]['accepted'] for name in names if name != 'SUPPORT')
     support = counts['SUPPORT']
-    return {'byLabel': counts, 'accepted': accepted_total,
-            'deeperReviewOpportunities': len(scores) - accepted_total,
+    return {'byLabel': counts,
+            'hypotheticalAcceptedOpportunities': accepted_total,
+            'requiresDeeperReview': len(scores) - accepted_total,
             'supportNumerator': support['accepted'], 'supportDenominator': support['denominator'],
             'supportRecall': support['accepted'] / support['denominator'],
             'weakFalseAcceptances': weak_accepts, 'weakDenominator': weak,
@@ -64,14 +65,39 @@ def zero_error_upper_bound(n, confidence=.95):
 def select_best(rows):
     feasible = [row for row in rows
                 if row['claimLevel']['zeroWeakFalseAcceptances']
-                and row['selectedDocument']['zeroWeakFalseAcceptances']]
+                and row['selectedDocument']['zeroWeakFalseAcceptances']
+                and row['claimLevel']['supportDenominator'] == 102
+                and row['claimLevel']['supportNumerator'] > 10]
     if not feasible:
         return None
-    # Maximize support acceptance across both definitions, then choose stricter
-    # entailment and contradiction cap on ties.
+    # Claim-level support is primary. Selected-document support is secondary;
+    # stricter thresholds and lower caps break any remaining ties.
     return sorted(feasible, key=lambda row: (
-        -(row['claimLevel']['supportNumerator'] + row['selectedDocument']['supportNumerator']),
+        -row['claimLevel']['supportNumerator'],
+        -row['selectedDocument']['supportNumerator'],
         -row['entailment'], row['contradictionMax']))[0]
+
+
+def select_closest_infeasible(rows):
+    """Return the deterministic closest row when no proposal is feasible."""
+    infeasible = [row for row in rows if not (
+        row['claimLevel']['zeroWeakFalseAcceptances']
+        and row['selectedDocument']['zeroWeakFalseAcceptances']
+        and row['claimLevel']['supportDenominator'] == 102
+        and row['claimLevel']['supportNumerator'] > 10)]
+    if not infeasible:
+        return None
+    def key(row):
+        claim_weak = row['claimLevel']['weakFalseAcceptances']
+        selected_weak = row['selectedDocument']['weakFalseAcceptances']
+        return (claim_weak + selected_weak, max(claim_weak, selected_weak),
+                claim_weak, selected_weak,
+                -(row['claimLevel']['supportNumerator'] +
+                  row['selectedDocument']['supportNumerator']),
+                -row['claimLevel']['supportNumerator'],
+                -row['selectedDocument']['supportNumerator'],
+                -row['entailment'], row['contradictionMax'])
+    return min(infeasible, key=key)
 
 
 def main():
@@ -104,7 +130,18 @@ def main():
         'claimLevel': evaluate(baseline['chunked'], labels, .90, .20, 'claimLabel'),
         'selectedDocument': evaluate(baseline['chunked'], selected_labels, .90, .20, 'selectedLabel')}
     candidate_original = next(row for row in rows if row['entailment'] == .90 and row['contradictionMax'] == .20)
+    if (baseline_fixed['claimLevel']['supportNumerator'],
+            baseline_fixed['claimLevel']['supportDenominator'],
+            baseline_fixed['claimLevel']['weakFalseAcceptances'],
+            candidate_original['claimLevel']['supportNumerator'],
+            candidate_original['claimLevel']['supportDenominator'],
+            candidate_original['claimLevel']['weakFalseAcceptances'],
+            candidate_original['selectedDocument']['supportNumerator'],
+            candidate_original['selectedDocument']['supportDenominator'],
+            candidate_original['selectedDocument']['weakFalseAcceptances']) != (5, 102, 0, 55, 102, 7, 54, 97, 8):
+        raise ValueError('baseline/candidate original metrics differ from PR50')
     best = select_best(rows)
+    closest = select_closest_infeasible(rows)
     result = {
         'status': 'offline-task0104-candidate-calibration',
         'artifact': {'sha256': candidate_hash, 'caseCount': 240, 'chunkScoreCount': 559,
@@ -117,10 +154,11 @@ def main():
         'feasibleZeroErrorCells': [row for row in rows if row['claimLevel']['zeroWeakFalseAcceptances']
                                    and row['selectedDocument']['zeroWeakFalseAcceptances']],
         'proposedForLaterReserve': best,
+        'closestInfeasible': closest,
         'zeroError95UpperBound': {'claimLevel': zero_error_upper_bound(138),
                                  'selectedDocument': zero_error_upper_bound(143)},
         'limitations': ['all cells are development-only and do not establish safety or generalization',
-                        'deeperReviewOpportunities are counts, not model-savings claims',
+                        'requiresDeeperReview and hypotheticalAcceptedOpportunities are counts, not model-savings claims',
                         'the proposed cell, if any, is not applied to routing or reserve data'],
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
