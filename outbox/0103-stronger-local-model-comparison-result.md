@@ -8,8 +8,8 @@ contradiction rule. The baseline is the pinned Task 0094 model; the candidate
 is `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` at revision
 `6f5cf0a2b59cabb106aca4c287eed12e357e90eb`, loaded from local safetensors and
 tokenizer/config files. The candidate weight was 368,877,646 bytes; free disk
-remained about 3.8 GB. One CPU thread was used and the retrieved candidate pass
-took 417.2 seconds. The 60-case reserve was untouched.
+remained about 3.8 GB. One CPU thread was used and the bounded rerun took 449.9
+seconds for the retrieved candidate pass. The 60-case reserve was untouched.
 
 On all 240 retrieved cases, the baseline accepted 5/102 SUPPORT cases, 0/52
 CONTRADICT, and 0/86 NEI. The candidate accepted 55/102 SUPPORT, 4/52
@@ -23,13 +23,18 @@ The 147-case annotated-evidence oracle arm produced 42/97 SUPPORT accepted and
 Both models used 147 oracle calls; the combined oracle pass took 110.3 seconds.
 This candidate improved coverage but introduced unsupported acceptance under
 the unchanged threshold, so the frozen hypothesis was not confirmed as a safe
-replacement. Candidate retrieved inputs had 108–243 raw tokens (median 209) and
-no truncation; the baseline tokenizer determines the passage/ranking bytes.
+replacement. Candidate retrieved inputs had 108–243 raw tokens per case's
+maximum selected chunk (median 209) and no truncation; the baseline tokenizer
+determines the passage/ranking bytes.
 
-The private report is `/tmp/scifact-0098/work/task0103-model-compare.json`.
-It records model mappings, file/runtime details, plan digest, calls, timing,
-tokenization, and separate claim/selected-document metrics. Stored Task 0100
-decisions were checked against the raw scores; no new baseline rerun is needed.
+The private report is `/tmp/scifact-0098/work/task0103-model-compare-v2.json` and
+the private candidate score artifact is
+`/tmp/scifact-0098/work/task0103-private-scores.json` (240 IDs, 559 per-chunk
+scores, and 147 oracle pairs). The report records model mappings, exact pinned
+revisions and file hashes, plan digest, calls, timing, tokenization, and
+separate claim/selected-document metrics. Stored Task 0100 decisions were
+checked against the raw scores and fail closed on mismatch; both baseline
+decision checks passed.
 
 Offline validation:
 
