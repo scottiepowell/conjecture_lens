@@ -34,6 +34,7 @@ public final class Main {
                 out.println("jev-reconcile-uncharged JEV_JOURNAL SCOPE_FINGERPRINT ACCOUNT_KEY_SHA256 EVIDENCE.json (offline; append-only)");
                 out.println("jev-one-call-scope SCOPE_JOURNAL LEGACY_JOURNAL SCOPE_FINGERPRINT LEGACY_SHA256 --fake (offline smoke)");
                 out.println("jev-recovery-smoke JOURNAL --fake (offline; no network)");
+                out.println("jev-bounded-fake-eval PLAN.json RESPONSES.json JOURNAL --fake (offline; no network)");
                 out.println("jev-usgs-smoke CONFIG SOURCE SCOPE LEGACY SCOPE_FP LEGACY_SHA ATTEMPT SOURCE_SHA --fake|--authorize-live");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
@@ -97,6 +98,10 @@ public final class Main {
                     journal.settle("fake-attempt", new JevRecoverableAttempt.Lookup("dec_fake", "corr-fake", 200, null, true, 414, 0, "2026-12-20T12:00:01Z"));
                     out.println(Json.encode(journal.report()));
                 }
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("jev-bounded-fake-eval") && args[4].equals("--fake")) {
+                out.println(Json.encode(JevOfflineEvaluation.run(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]))));
                 return 0;
             }
             if (args.length == 6 && args[0].equals("jev-one-call-scope") && args[5].equals("--fake")) {
