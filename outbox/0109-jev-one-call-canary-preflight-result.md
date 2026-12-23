@@ -8,16 +8,16 @@ change occurred. The private plan and canary journal remain outside Git.
 
 Nonbillable key/model check:
 
-- The configured Jev key's masked identifier matched the dashboard identifier
-  supplied for this check (`sk-jev-b19eff…2541`): **match=true**. The key was
-  never printed or written.
+- Max independently confirmed in the signed-in dashboard that the configured
+  Jev key matches the active project key and that the account has an existing
+  75M-token wallet with zero free credits: **match=true**. No key identifier or
+  other private account data is recorded here.
 - Read-only `GET https://jev-ai.org/api/v1/models` and the documented trailing-
   slash form both returned HTTP 403. No model list was accepted from that
   response, so the key/wallet link is **not established by the API check**.
 - No documented nonbillable balance/account endpoint was available in the
-  checked code/docs. The reported 75M-token wallet, zero free credits, and active
-  key therefore still need dashboard/export evidence that Max can independently
-  verify; model availability must not be used as a balance assertion.
+  checked code/docs. The dashboard confirmation is the current wallet evidence;
+  model availability must not be used as a balance assertion.
 
 Canary preparation:
 
