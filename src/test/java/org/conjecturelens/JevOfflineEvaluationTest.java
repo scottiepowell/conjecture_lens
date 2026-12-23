@@ -43,7 +43,8 @@ final class JevOfflineEvaluationTest {
         assertEquals(0, status);
         String output = bytes.toString();
         assertTrue(output.contains("\"fakeTransport\":true"));
-        assertTrue(output.contains("\"providerCalls\":[\"cl0106:scifact-1\""));
+        assertTrue(output.contains("\"providerCalls\":0"));
+        assertTrue(output.contains("\"syntheticDispatchKeys\":[\"cl0106:scifact-1\""));
         assertEquals(97, Files.readAllLines(journal).size()); // header plus reserve/two responses/settle per case
         assertFalse(output.contains("answerKey"));
         assertFalse(Files.readString(journal).contains("reviewer"));

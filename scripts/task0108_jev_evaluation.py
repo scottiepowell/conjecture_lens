@@ -81,9 +81,21 @@ def main() -> int:
     ap.add_argument("baseline_model", type=Path); ap.add_argument("work", type=Path)
     ap.add_argument("java_cp", help="compiled classes plus dependency classpath")
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--prior-candidate-scores", type=Path, required=True)
     args = ap.parse_args(); args.work.mkdir(parents=True, exist_ok=True)
     cases, key_by_id, _ = _validate_inputs(args.fixture, args.answer_key)
     selected = _selection(cases, key_by_id)
+    raw_prior = args.prior_candidate_scores.read_bytes()
+    if hashlib.sha256(raw_prior).hexdigest() != "4a8164c0412c9694c595d75cfef990a889d28f437ecd776916a964d31763feac":
+        raise ValueError("prior Task0103 retrieved score hash mismatch")
+    prior = json.loads(raw_prior)["candidateRetrieved"]
+    if len(prior) != 240 or set(prior) != {c["id"] for c in cases} or sum(map(len,prior.values())) != 559:
+        raise ValueError("prior candidate score inventory mismatch")
+    def prior_decision(cid, entailment, contradiction):
+        entries = prior[cid]
+        e = max(item["entailment"] for item in entries)
+        c = max(item["contradiction"] for item in entries)
+        return "SUPPORT" if e >= entailment and c <= contradiction else "NEI"
     plan_cases = []
     for case in selected:
         request = request_for(case); wire = canonical(request)
@@ -101,25 +113,34 @@ def main() -> int:
     started = time.perf_counter(); completed = subprocess.run(cmd, text=True, capture_output=True, check=True); elapsed = time.perf_counter() - started
     jev = json.loads(completed.stdout)
     rows = []
-    for case, result in zip(selected, jev["dispatches"]):
-        native = result
+    results = {r["id"]:r for r in jev["dispatches"]}
+    if len(results) != 24 or set(results) != {c["id"] for c in selected}:
+        raise ValueError("incomplete or duplicate native result IDs")
+    for case in selected:
+        native = results[case["id"]]
         rows.append({"id": case["id"], "claimLevelGoldLabel": key_by_id[case["id"]]["claimLevelGoldLabel"],
                      "claimDocumentGoldLabel": key_by_id[case["id"]]["claimDocumentGoldLabel"],
                      "baseline": baseline[case["id"]]["label"], "jevFake": native["choice"],
+                     "priorCandidateOriginal": prior_decision(case["id"], .90, .20),
+                     "priorCandidateCalibrated": prior_decision(case["id"], .975, .02),
                      "baselineDetail": baseline[case["id"]], "jevDetail": native})
     report = {"status": "offline-task0108-fake-replay", "experimental": False,
-              "fakeOnly": True, "cases": 24, "providerCalls": jev["providerCalls"],
+              "fakeOnly": True, "cases": 24, "providerCalls": 0, "syntheticDispatchKeys": jev["syntheticDispatchKeys"],
               "journal": str(journal), "elapsedMs": round(elapsed * 1000, 3),
-              "nativeUsage": {"inputTokens": jev["totalInputTokens"], "outputTokens": 24 * 12,
-                              "chargedTokens": jev["totalInputTokens"], "chargedCredits": jev["totalCredits"],
+              "nativeUsage": {"inputTokens": jev["totalInputTokens"], "outputTokens": sum(r["outputTokens"] for r in results.values()),
+                              "chargedTokens": sum(r["chargedTokens"] for r in results.values()), "chargedCredits": jev["totalCredits"],
                               "costUsd": None, "costNote": "synthetic replay; no provider charge"},
               "metrics": {"baselineClaim": score(rows, "baseline", "claimLevelGoldLabel"),
                           "baselineDocument": score(rows, "baseline", "claimDocumentGoldLabel"),
+                          "priorCandidateOriginalClaim": score(rows, "priorCandidateOriginal", "claimLevelGoldLabel"),
+                          "priorCandidateOriginalDocument": score(rows, "priorCandidateOriginal", "claimDocumentGoldLabel"),
+                          "priorCandidateCalibratedClaim": score(rows, "priorCandidateCalibrated", "claimLevelGoldLabel"),
+                          "priorCandidateCalibratedDocument": score(rows, "priorCandidateCalibrated", "claimDocumentGoldLabel"),
                           "jevFakeClaim": score(rows, "jevFake", "claimLevelGoldLabel"),
                           "jevFakeDocument": score(rows, "jevFake", "claimDocumentGoldLabel")},
               "disagreement": sum(r["baseline"] != r["jevFake"] for r in rows),
               "rows": rows,
-              "limitations": ["Jev labels and latency are deterministic fixtures, not model output",
+              "limitations": ["baseline is full-document local diagnostic; priorCandidate metrics are exact frozen retrieved-chunk Task0103 scores at original .90/.20 and closest infeasible .975/.02 thresholds", "Jev labels and latency are deterministic fixtures, not model output",
                               "cost is intentionally null because no provider billing occurred",
                               "answer keys are used only for local scoring and never enter the Java plan"]}
     args.out.write_text(json.dumps(report, indent=2))

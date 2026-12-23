@@ -53,3 +53,16 @@ continues to deny real calls. A live canary and subsequent 24-case run require
 separate authorization, read-only key/project linkage and wallet balance/rate
 evidence, and a provider-enforced bound covering all billable input/scaffolding.
 No live configuration was enabled and no retry or top-up path was added.
+
+Independent review corrected the baseline attribution: the full-document fresh
+local diagnostic above is the Task0094 model, not the previously evaluated
+Task0103 retrieved-chunk candidate. The exact Task0103 score artifact was
+verified by its pinned SHA256 and subset matched by case ID. On the 24 case
+subset its original .90/.20 threshold accepts 4/8 supported claim-level cases
+and 4/7 selected-document cases, zero weak acceptances on this subset, leaving
+20/24 for review. The prior closest infeasible calibrated .975/.02 threshold
+accepts 0/8 and 0/7, zero weak acceptances, leaving 24/24. These subset metrics
+do not erase the failures in the full 240-case development evaluation. The
+independent fake replay confirmed 24 synthetic dispatches and zero actual
+provider calls; output/native usage is derived from persisted case IDs, not
+position. No live model outcomes have been obtained.

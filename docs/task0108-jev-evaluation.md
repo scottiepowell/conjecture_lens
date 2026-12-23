@@ -4,8 +4,7 @@ This task adds the smallest reviewable orchestration around the frozen Task 0106
 selection. `scripts/task0108_jev_evaluation.py` loads private fixture and answer
 key paths supplied at runtime, computes the pinned local baseline on the exact
 same 24 evidence inputs, writes a request-only plan, and generates deterministic
-synthetic native responses. The answer key is used only after replay for local
-scoring.
+synthetic native responses. The answer key determines the balanced selection and local scoring but never enters the provider request. For the exact prior benchmark comparison, the orchestration also requires the hash-pinned 240-case Task0103 retrieved chunk scores (--prior-candidate-scores), reporting both original .90/.20 and closest infeasible .975/.02 thresholds on these same 24 IDs. The full-document diagnostic is distinct from the prior retrieved-chunk baseline.
 
 The packaged command is:
 
