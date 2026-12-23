@@ -18,7 +18,12 @@ MODEL = "jev-1.14"
 SEED = "task0105-jev-diagnostic-v1"
 CLAIM_LABELS = ("CONTRADICT", "NEI", "SUPPORT")
 SELECTED_LABELS = ("CONTRADICT", "NEI_CONTEXT", "SUPPORT")
-ALLOWED = set(CLAIM_LABELS + SELECTED_LABELS)
+NATIVE_LABELS = ("SUPPORT", "CONTRADICT", "NEI")
+CRITERIA = {
+    "SUPPORT": "The supplied evidence entails or directly supports the claim; do not use outside knowledge.",
+    "CONTRADICT": "The supplied evidence conflicts with the claim.",
+    "NEI": "The supplied evidence neither establishes nor contradicts the claim.",
+}
 
 
 class PreflightError(ValueError):
@@ -71,7 +76,7 @@ def _question(instructions: str) -> dict:
     return {
         "type": "choice",
         "instructions": instructions,
-        "allowed_labels": ["SUPPORT", "CONTRADICT", "NEI"],
+        "criteria": CRITERIA,
     }
 
 
@@ -83,14 +88,9 @@ def request_for(case: dict) -> dict:
     return {
         "model": MODEL,
         "state": state,
-        "questions": {
-            "claim_level": _question(
-                "Classify whether the claim is supported by the supplied evidence as a whole. "
-                "Use SUPPORT, CONTRADICT, or NEI; do not add facts."),
-            "selected_document": _question(
-                "Classify whether the supplied evidence document supports the claim. "
-                "Use SUPPORT, CONTRADICT, or NEI; do not add facts."),
-        },
+        "questions": {"evidence_support": _question(
+            "Classify whether the supplied evidence supports the claim. "
+            "Use the criteria labels; do not use outside knowledge or add facts.")},
     }
 
 
@@ -125,10 +125,12 @@ def build_plan(fixture_path: Path, key_path: Path, reference_path: Path | None =
     for case in selected:
         request = request_for(case)
         wire = canonical(request).encode("utf-8")
+        idem = "cl0106:" + case["id"]
         entries.append({
             "id": case["id"],
             "request": request,
             "requestSha256": hashlib.sha256(wire).hexdigest(),
+            "idempotencyKey": idem,
             "estimatedInputTokens": {
                 "method": "serialized UTF-8 bytes divided by 5 and 3; estimate only",
                 "lower": math.ceil(len(wire) / 5),
@@ -143,12 +145,15 @@ def build_plan(fixture_path: Path, key_path: Path, reference_path: Path | None =
                        "heldOutCases": 216, "balancedBy": "claimLevelGoldLabel",
                        "selectedClaimLabels": dict(Counter(key_by_id[e["id"]]["claimLevelGoldLabel"] for e in entries)),
                        "selectedDocumentLabels": dict(Counter(key_by_id[e["id"]]["claimDocumentGoldLabel"] for e in entries))},
-        "semantics": {"claimLevelField": "claimLevelGoldLabel", "selectedDocumentField": "claimDocumentGoldLabel",
+        "semantics": {"providerPrediction": "suppliedEvidenceSupport", "claimLevelField": "claimLevelGoldLabel", "selectedDocumentField": "claimDocumentGoldLabel",
                       "answerKeyInRequests": False, "rationaleInRequests": False,
-                      "oracleEvidenceInRequests": False},
-        "protocol": {"sameClaimEvidenceState": True, "questionsPerDecision": 2,
+                      "oracleEvidenceInRequests": False,
+                      "scoringNote": "The same evidence prediction is scored separately against both gold interpretations; it is not a global-claim oracle."},
+        "protocol": {"sameClaimEvidenceState": True, "questionsPerDecision": 1,
                      "retries": 0, "unknownDispatch": "fail-closed-no-retry",
-                     "liveCalls": 0, "reserveAccessed": False},
+                     "liveCalls": 0, "reserveAccessed": False,
+                     "idempotency": {"header": "Idempotency-Key", "persistBeforeSend": True,
+                                     "unknownOutcome": "hold-and-reconcile-by-request-id; never resend"}},
         "historicalComparison": _reference_summary(reference_path),
         "cases": entries,
         "estimateLimitations": ["token ranges are transparent estimates, not provider billing bounds",
@@ -157,18 +162,57 @@ def build_plan(fixture_path: Path, key_path: Path, reference_path: Path | None =
     }
 
 
-def _validate_response(response: dict) -> dict[str, str]:
-    if not isinstance(response, dict) or not set(response).issubset({"answers", "usage", "latency_ms"}):
-        raise PreflightError("fake Jev response contains unsupported fields")
+def _number(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise PreflightError(f"{name} must be finite")
+    return float(value)
+
+
+def _validate_response(response: dict) -> dict:
+    required = {"id", "model", "model_version", "provider", "answers", "usage", "latency_ms"}
+    if not isinstance(response, dict) or not required.issubset(response):
+        raise PreflightError("native Jev response is missing required fields")
+    if not isinstance(response["id"], str) or not response["id"].startswith("dec_"):
+        raise PreflightError("invalid Jev request ID")
+    if response["model"] != MODEL or not isinstance(response["model_version"], str) or not response["model_version"].startswith(MODEL + "-"):
+        raise PreflightError("response model is not the pinned jev-1.14 build")
+    if response["provider"] != "jev-ai.org":
+        raise PreflightError("unexpected Jev provider")
     answers = response["answers"]
-    if not isinstance(answers, dict) or set(answers) != {"claim_level", "selected_document"}:
-        raise PreflightError("Jev answers must contain both typed question IDs")
-    result = {}
-    for key, value in answers.items():
-        if value not in {"SUPPORT", "CONTRADICT", "NEI"}:
-            raise PreflightError(f"invalid Jev label for {key}")
-        result[key] = value
-    return result
+    if not isinstance(answers, dict) or set(answers) != {"evidence_support"}:
+        raise PreflightError("Jev answers must contain the evidence_support ID")
+    answer = answers["evidence_support"]
+    if not isinstance(answer, dict) or set(("type", "choice", "probabilities", "confidence")) - set(answer):
+        raise PreflightError("choice answer has the wrong native shape")
+    if answer["type"] != "choice" or answer["choice"] not in NATIVE_LABELS:
+        raise PreflightError("invalid Jev choice label")
+    probabilities = answer["probabilities"]
+    if not isinstance(probabilities, dict) or set(probabilities) != set(NATIVE_LABELS):
+        raise PreflightError("probabilities must contain every exact criteria label")
+    values = [_number(probabilities[label], f"probability {label}") for label in NATIVE_LABELS]
+    if any(value < 0 or value > 1 for value in values) or abs(sum(values) - 1.0) > 1e-6:
+        raise PreflightError("probabilities must be in [0,1] and sum to one")
+    confidence = _number(answer["confidence"], "confidence")
+    if not 0 <= confidence <= 1:
+        raise PreflightError("confidence must be in [0,1]")
+    usage = response["usage"]
+    if not isinstance(usage, dict):
+        raise PreflightError("usage must be an object")
+    for key in ("input_tokens", "output_tokens", "charged_tokens", "charged_credits"):
+        if isinstance(usage.get(key), bool) or not isinstance(usage.get(key), int) or usage[key] < 0:
+            raise PreflightError(f"usage.{key} must be a nonnegative integer")
+    if usage.get("wallet") not in {"tokens", "credits"}:
+        raise PreflightError("usage.wallet must be tokens or credits")
+    if usage["wallet"] == "tokens" and usage["charged_credits"] != 0:
+        raise PreflightError("token wallet response cannot charge credits")
+    if usage["wallet"] == "credits" and usage["charged_tokens"] != 0:
+        raise PreflightError("credit wallet response cannot charge tokens")
+    latency = _number(response["latency_ms"], "latency_ms")
+    if latency < 0:
+        raise PreflightError("latency_ms must be nonnegative")
+    return {"requestId": response["id"], "modelVersion": response["model_version"],
+            "label": answer["choice"], "probabilities": probabilities,
+            "confidence": confidence, "usage": usage, "latencyMs": latency}
 
 
 def run_fake(plan: dict, responses: list[dict | None], key_path: Path | None = None) -> dict:
@@ -187,11 +231,11 @@ def run_fake(plan: dict, responses: list[dict | None], key_path: Path | None = N
     for entry, response in zip(cases, responses):
         if response is None:
             raise UnknownDispatch(f"unknown dispatch for {entry['id']}; no retry permitted")
-        labels = _validate_response(response)
-        row = {"id": entry["id"], "requestSha256": entry["requestSha256"], "labels": labels,
-               "inputTokens": response.get("usage", {}).get("input_tokens"),
-               "chargedCredits": response.get("usage", {}).get("charged_credits"),
-               "latencyMs": response.get("latency_ms")}
+        parsed = _validate_response(response)
+        if response.get("idempotency_key") not in {None, entry["idempotencyKey"]}:
+            raise PreflightError("response idempotency metadata does not match the persisted key")
+        row = {"id": entry["id"], "requestSha256": entry["requestSha256"],
+               "idempotencyKey": entry["idempotencyKey"], "response": parsed}
         if key_by_id:
             gold = key_by_id[entry["id"]]
             row["gold"] = {"claimLevel": gold["claimLevelGoldLabel"],
@@ -206,11 +250,11 @@ def run_fake(plan: dict, responses: list[dict | None], key_path: Path | None = N
 
 def metrics(results: list[dict]) -> dict:
     out = {}
-    for predicted_key, gold_key in (("claim_level", "claimLevel"), ("selected_document", "selectedDocument")):
+    for gold_key in ("claimLevel", "selectedDocument"):
         support = weak = total_support = total_weak = accepted = 0
         for row in results:
             gold = row["gold"][gold_key]
-            predicted = row["labels"][predicted_key]
+            predicted = row["response"]["label"]
             if gold == "SUPPORT":
                 total_support += 1
                 support += int(predicted == "SUPPORT")

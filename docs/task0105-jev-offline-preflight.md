@@ -8,11 +8,17 @@ claim-level gold stratum (`SUPPORT`, `CONTRADICT`, and `NEI`) using the fixed
 Selected-document labels are reported for analysis but do not control selection.
 
 Each planned decision uses pinned `jev-1.14` and the exact claim plus full
-evidence text. It asks two typed choice questions, one for claim-level support
-and one for selected-document support. The request contains no answer-key label,
-rationale, oracle evidence, reviewer note, or reserve annotation. The fake
-replayer validates both answer IDs and allowed labels, records reported usage and
-latency, and refuses malformed or unknown responses without retrying.
+evidence text. It asks one native `choice` question, `evidence_support`, with a
+criteria object mapping `SUPPORT`, `CONTRADICT`, and `NEI` to their definitions.
+The same evidence prediction is scored separately against claim-level and
+selected-document gold labels; it is not presented as a global-claim oracle.
+The request contains no answer-key label, rationale, oracle evidence, reviewer
+note, or reserve annotation. The fake replayer validates the native answer
+object, probability distribution, model pin, usage wallet, and latency.
+
+Every planned request also has a deterministic `Idempotency-Key` persisted before
+a future dispatch. An unknown outcome remains unresolved for operator lookup by
+request ID and is never retried or replaced.
 
 The token range is calculated from the exact canonical UTF-8 request bytes using
 transparent `/5` and `/3` estimates. It is an estimate, not a billing cap or a
