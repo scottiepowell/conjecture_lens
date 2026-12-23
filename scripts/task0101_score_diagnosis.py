@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline threshold diagnosis for Task 0100's private raw scores."""
 from __future__ import annotations
-import argparse, json
+import argparse, json, statistics
 from pathlib import Path
 
 ENTAILMENT_GRID = (0.50, 0.60, 0.70, 0.80, 0.90, 0.95)
@@ -73,12 +73,28 @@ def summarize(values, labels, pair_labels, entailment, contradiction):
                        'selectedDocument': finish(pair_counts)}
 
 
+def score_distribution(values):
+    normalized = [
+        ({'entailment': max(item['entailment'] for item in scores),
+          'contradiction': max(item['contradiction'] for item in scores)}
+         if isinstance(scores, list) else scores)
+        for scores in values.values()
+    ]
+    def stats(name):
+        numbers = sorted(item[name] for item in normalized)
+        return {'min': numbers[0], 'median': statistics.median(numbers),
+                'p95': numbers[int((len(numbers) - 1) * .95)], 'max': numbers[-1]}
+    return {'entailment': stats('entailment'),
+            'contradiction': stats('contradiction')}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('scores', type=Path)
     parser.add_argument('answer_key', type=Path)
     parser.add_argument('report', type=Path)
     parser.add_argument('--model-dir', type=Path)
+    parser.add_argument('--prior-decisions', type=Path)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     artifact = load(args.scores)
@@ -88,10 +104,18 @@ def main():
         raise ValueError('raw artifact must declare exactly 240 cases')
     if len(artifact['wholeAbstract']) != 240 or len(artifact['chunked']) != 240:
         raise ValueError('raw artifact must contain 240 baseline and chunk cases')
+    if sum(len(scores) if isinstance(scores, list) else 1
+           for scores in artifact['wholeAbstract'].values()) != 240:
+        raise ValueError('baseline raw score total must be exactly 240')
+    if sum(len(scores) if isinstance(scores, list) else 1
+           for scores in artifact['chunked'].values()) != 559:
+        raise ValueError('chunk raw score total must be exactly 559')
     if report['arms']['wholeAbstractTruncation']['calls'] != 240:
         raise ValueError('baseline call count mismatch')
     if report['arms']['rankedChunks']['calls'] != 559:
         raise ValueError('chunk call count mismatch')
+    if len(key) != 240 or len({row['claimId'] for row in key}) != 240:
+        raise ValueError('answer key must contain 240 unique claim IDs')
     labels = {f"scifact-{row['claimId']}": row['claimLevelGoldLabel'] for row in key}
     pair_labels = {f"scifact-{row['claimId']}": row['claimDocumentGoldLabel'] for row in key}
     ids = set(labels)
@@ -115,8 +139,8 @@ def main():
                                                entailment, contradiction)
                 accepted = metrics['claimLevel']['accepted']
                 arms[name] = {
-                    'calls': calls, 'elapsedMs': elapsed,
-                    'potentialLowerBoundSkippedCalls': accepted,
+                    'calls': calls, 'medianElapsedMs': elapsed,
+                    'hypotheticalDeeperReviewOpportunities': accepted,
                     'claimLevel': metrics['claimLevel'],
                     'selectedDocument': metrics['selectedDocument'],
                     'decisions': decisions,
@@ -133,8 +157,14 @@ def main():
         'model': {'id2label': model_labels,
                   'modelConfigVerified': model_labels is not None},
         'baseline': {'wholeAbstractCalls': 240, 'chunkCalls': 559,
-                     'wholeAbstractElapsedMs': report['arms']['wholeAbstractTruncation']['medianMs'],
-                     'chunkElapsedMs': report['arms']['rankedChunks']['medianMs']},
+                     'wholeAbstractMedianElapsedMs': report['arms']['wholeAbstractTruncation']['medianMs'],
+                     'chunkMedianElapsedMs': report['arms']['rankedChunks']['medianMs'],
+                     'wholeAbstractRunElapsedMs': report['arms']['wholeAbstractTruncation']['runs'][0]['elapsedMs'],
+                     'chunkRunElapsedMs': report['arms']['rankedChunks']['runs'][0]['elapsedMs']},
+        'scoreDistributions': {
+            'wholeAbstract': score_distribution(artifact['wholeAbstract']),
+            'chunked': score_distribution(artifact['chunked']),
+        },
         'thresholdGrid': {'entailment': ENTAILMENT_GRID,
                           'contradictionMax': CONTRADICTION_GRID},
         'rows': grid,
@@ -145,10 +175,20 @@ def main():
         'limitations': [
             'thresholds are diagnosed on the 240-case development set and do not establish generalization',
             'the 60-case reserve was not loaded or scored',
-            'potentialLowerBoundSkippedCalls is accepted-case count only; no actual cascade frontier was measured',
+            'hypotheticalDeeperReviewOpportunities is an accepted-case count only; it is not a call-savings or cost bound',
             'raw scores remain in the caller-supplied private artifact and are not copied into this report',
         ],
     }
+    if args.prior_decisions:
+        prior = load(args.prior_decisions)
+        original = next(row for row in grid
+                        if row['entailment'] == 0.90 and row['contradictionMax'] == 0.20)
+        for arm in ('wholeAbstract', 'chunked'):
+            if original['arms'][arm]['decisions'] != prior[arm]:
+                raise ValueError(f'original threshold decisions differ for {arm}')
+        result['priorDecisionMatch'] = True
+    else:
+        result['priorDecisionMatch'] = None
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps({'status': result['status'], 'rows': len(grid),

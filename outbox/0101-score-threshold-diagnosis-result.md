@@ -30,9 +30,9 @@ supported acceptance while retaining zero weak misses. This is a development-set
 negative result for broad acceptance, not evidence that either threshold
 generalizes.
 
-The accepted-case lower bound is 1 potential skipped baseline call versus 5 for
-the chunk arm at `0.90/0.20`; actual rule-first routing calls and a cost frontier
-were not measured. The chunk arm still carries 559 measured model calls and
+At `0.90/0.20`, the report has 1 baseline and 5 chunk hypothetical deeper-review
+opportunities; actual rule-first routing calls and a cost frontier were not
+measured. The chunk arm still carries 559 measured model calls and
 174.13 seconds elapsed in the Task 0100 context, versus 240 calls
 and 83.97 seconds for whole-abstract. The timing values are unchanged and are
 reported only as context, not as a new run.
@@ -43,8 +43,12 @@ Offline checks:
 - Exact artifact/key coverage and model `id2label` verification — pass.
 - 30 predeclared threshold cells evaluated; reserve access — false.
 
-Potential cascade savings are reported only as accepted-case counts, a lower
-bound on calls that might be skipped if a separate rule-first route approved
-them. No actual routing frontier was measured. A later task may inspect the
-private grid with transparent development-only calibration, followed by a
-separate reserve evaluation after approval.
+Accepted cases are reported only as hypothetical deeper-review opportunities;
+they are not call savings or a cost bound because no routing frontier was
+measured. The report now keeps median per-run timing separate from the recorded
+run elapsed value, verifies 240 baseline and 559 chunk raw scores directly,
+checks 240 unique key IDs, recomputes the original `0.90/0.20` decisions
+against Task 0100's saved decisions, and includes entailment/contradiction
+distribution summaries. A later task may inspect the private grid with
+transparent development-only calibration, followed by a separate reserve
+evaluation after approval.

@@ -9,8 +9,9 @@ scores), recompute the current baseline decision, and evaluate only a
 predeclared entailment/contradiction threshold grid. Report supported-case
 acceptance, contradicted and insufficient-evidence misses, coverage,
 precision/recall, model calls, and elapsed-time context for both arms. Keep the
-60-case reserve untouched. Consider model-only versus rule-first cascade savings
-as a lower bound from accepted cases, without claiming an actual frontier.
+60-case reserve untouched. Report accepted cases as hypothetical deeper-review
+opportunities only; do not call them savings or a cost bound, because this
+artifact does not measure a router frontier.
 
 Do not tune or claim generalization from the development set, make provider
 calls, download weights, alter journals, or expose private scores. Record the
