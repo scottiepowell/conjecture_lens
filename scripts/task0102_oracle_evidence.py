@@ -26,7 +26,10 @@ def parse_source(source):
     for line in lines:
         match = SENTENCE.match(line.strip())
         if match:
-            rows[int(match.group(1))] = match.group(2)
+            sid = int(match.group(1))
+            if sid in rows:
+                raise ValueError(f'duplicate source sentence ID {sid}')
+            rows[sid] = match.group(2)
     if not title or not rows:
         raise ValueError('source must contain title and numbered sentences')
     return title, rows
@@ -56,11 +59,11 @@ def classify(score):
     return score['entailment'] >= THRESHOLD and score['contradiction'] <= CONTRADICTION_MAX
 
 
-def subset_metrics(rows):
+def subset_metrics(rows, label_key='label'):
     counts = {label: {'denominator': 0, 'accepted': 0, 'misses': 0}
               for label in ('SUPPORT', 'CONTRADICT')}
     for row in rows:
-        label = row['label']
+        label = row[label_key]
         counts[label]['denominator'] += 1
         if row['accepted']:
             counts[label]['accepted'] += 1
@@ -91,13 +94,23 @@ def main():
     cases = load(args.fixture)['cases']
     key = load(args.answer_key)['cases']
     raw = load(args.raw_scores)
-    if len(cases) != 240 or len(key) != 240 or len({row['claimId'] for row in key}) != 240:
+    fixture_ids = [case['id'] for case in cases]
+    key_ids = [f"scifact-{row['claimId']}" for row in key]
+    if (len(cases) != 240 or len(set(fixture_ids)) != 240 or
+            len(key) != 240 or len(set(key_ids)) != 240):
         raise ValueError('expected 240 frozen cases and unique key IDs')
     if raw.get('caseCount') != 240 or len(raw['chunked']) != 240:
         raise ValueError('raw score artifact coverage mismatch')
-    key_by_id = {f"scifact-{row['claimId']}": row for row in key}
-    if {case['id'] for case in cases} != set(key_by_id) != set(raw['chunked']):
+    key_by_id = dict(zip(key_ids, key))
+    if set(fixture_ids) != set(key_by_id):
+        raise ValueError('fixture and key ID sets differ')
+    if set(fixture_ids) != set(raw['chunked']):
         raise ValueError('fixture/key/raw ID mismatch')
+    if set(fixture_ids) != set(raw.get('wholeAbstract', {})):
+        raise ValueError('fixture and baseline raw ID sets differ')
+    if any(not isinstance(scores, list) or not scores
+           for scores in raw['chunked'].values()):
+        raise ValueError('chunk raw scores must be non-empty lists')
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
     torch.set_num_threads(1)
@@ -110,7 +123,6 @@ def main():
     labels = {int(k): str(v).lower() for k, v in model.config.id2label.items()}
     if set(labels.values()) != {'entailment', 'contradiction', 'neutral'}:
         raise ValueError(f'unexpected id2label {labels}')
-    case_by_id = {case['id']: case for case in cases}
     oracle_rows = []
     retrieved_rows = []
     oracle_scores = {}
@@ -118,6 +130,10 @@ def main():
     for case in cases:
         row = key_by_id[case['id']]
         rationale = row['rationaleSentenceIds']
+        if not isinstance(rationale, list):
+            raise ValueError(f'malformed rationale IDs for {case["id"]}')
+        if len(rationale) != len(set(rationale)):
+            raise ValueError(f'duplicate rationale sentence ID for {case["id"]}')
         if not rationale:
             continue
         title, sentences = parse_source(case['evidenceText'])
@@ -130,12 +146,14 @@ def main():
         oracle_scores[case['id']] = score
         oracle_rows.append({'id': case['id'],
                             'label': row['claimLevelGoldLabel'],
+                            'selectedLabel': row['claimDocumentGoldLabel'],
                             'accepted': classify(score),
                             'tokenCount': token_count,
                             'rawTokenCount': raw_token_count})
         retrieved_score = aggregate(raw['chunked'][case['id']])
         retrieved_rows.append({'id': case['id'],
                                'label': row['claimLevelGoldLabel'],
+                               'selectedLabel': row['claimDocumentGoldLabel'],
                                'accepted': classify(retrieved_score)})
     oracle_elapsed_ms = (time.perf_counter_ns() - started) / 1e6
     valid_ids = {item['id'] for item in oracle_rows}
@@ -143,6 +161,7 @@ def main():
     paired = []
     for oracle, retrieved in zip(oracle_rows, retrieved_rows):
         paired.append({'id': oracle['id'], 'label': oracle['label'],
+                       'selectedLabel': oracle['selectedLabel'],
                        'oracleAccepted': oracle['accepted'],
                        'retrievedAccepted': retrieved['accepted'],
                        'oracleTokenCount': oracle['tokenCount'],
@@ -155,14 +174,20 @@ def main():
                   'withoutAnnotatedEvidence': len(no_evidence),
                   'reserveAccessed': False},
         'oracle': {'calls': len(oracle_rows), 'elapsedMs': oracle_elapsed_ms,
-                   'metrics': subset_metrics(oracle_rows),
+                   'metrics': {'claimLevel': subset_metrics(oracle_rows),
+                               'selectedDocument': subset_metrics(oracle_rows, 'selectedLabel')},
                    'tokenCount': {'min': min(r['rawTokenCount'] for r in oracle_rows),
                                   'median': statistics.median(r['rawTokenCount'] for r in oracle_rows),
                                   'max': max(r['rawTokenCount'] for r in oracle_rows),
                                   'truncatedCases': sum(r['rawTokenCount'] > TOKEN_BUDGET
                                                         for r in oracle_rows)}},
-        'retrievedOnSameIDs': {'calls': len(retrieved_rows),
-                               'metrics': subset_metrics(retrieved_rows)},
+        'retrievedOnSameIDs': {
+            'caseCount': len(retrieved_rows),
+            'savedScoreCalls': sum(len(raw['chunked'][case_id]) for case_id in valid_ids),
+            'newModelCalls': 0,
+            'metrics': {'claimLevel': subset_metrics(retrieved_rows),
+                        'selectedDocument': subset_metrics(retrieved_rows, 'selectedLabel')},
+        },
         'paired': {'denominator': len(paired),
                    'oracleAccepted': sum(r['oracleAccepted'] for r in paired),
                    'retrievedAccepted': sum(r['retrievedAccepted'] for r in paired),
@@ -171,7 +196,8 @@ def main():
                    'changed': sum(r['changed'] for r in paired)},
         'limitations': [
             'annotated evidence is an oracle diagnostic and uses no gold label as model input',
-            'four oracle contexts reach the 256-token truncation boundary',
+            'oracle contexts over the 256-token budget are truncated with the same tokenizer call settings as the retrieved scorer',
+            'the oracle sends one combined annotated-evidence passage, while retrieved scoring aggregates multiple ranked chunks',
             'the 93 no-annotated-evidence cases have no oracle arm and are reported separately',
             'this development-only result does not select a production threshold or establish generalization',
         ],

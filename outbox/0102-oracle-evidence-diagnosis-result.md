@@ -25,12 +25,14 @@ cases on this development subset, but most supported cases still remained below
 the fixed entailment threshold. The 93 no-annotated-evidence cases have no oracle
 arm and are not included in those denominators.
 
-The oracle used 147 model calls and took 22.9 seconds on the cached CPU model;
-the retrieved arm's saved Task 0100 context used 147 selected-case score sets
-from the 559-call chunk run. Oracle evidence had 11 raw contexts over the
-256-token budget and was therefore model-truncated; this is a diagnostic
-limitation. The result supports retrieval/context as a contributor to weak
-scores, but does not isolate classifier quality or establish a deployable policy.
+The oracle used 147 model calls and took 22.9 seconds on the cached CPU model.
+The retrieved arm reused 355 saved chunk scores across the same 147 cases and
+made zero new calls. Claim-level and selected-document labels are reported
+separately in the private report (they have the same 97 SUPPORT / 50 CONTRADICT
+denominator on this evidence-backed subset). Eleven oracle contexts exceeded
+the 256-token budget and were model-truncated; this is a diagnostic limitation.
+The result supports retrieval/context as a contributor to weak scores, but does
+not isolate classifier quality or establish a deployable policy.
 
 Offline checks:
 
