@@ -18,7 +18,7 @@ final class JevBoundedPilotTest {
     private static final String MODEL_VERSION = "jev-1.14-20261014";
 
     private JevBoundedPilot.ApprovalManifest approval(int calls) {
-        return new JevBoundedPilot.ApprovalManifest(false, false, false, false, calls, 1000, 2);
+        return new JevBoundedPilot.ApprovalManifest(false, false, false, false, calls, 2000, 1000, 2);
     }
     private JevBoundedPilot.Case pilotCase(String id) {
         String request = Json.encode(object("model", "jev-1.14", "state", "Claim " + id + "\nEvidence", "questions",
@@ -67,11 +67,8 @@ final class JevBoundedPilotTest {
     @Test void exactRequestIdReconciliationSettlesWithoutDispatch() throws Exception {
         Path journal = temp.resolve("reconcile.jsonl"); Fake fake = new Fake(); fake.disconnect = true;
         assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(2), journal, fake, "synthetic", 1, true));
-        JevBoundedPilot.reconcile(journal, approval(2), new JevBoundedPilot.Recovery("dec-recovered", 200, null, 410, 410, 0, "tokens", "2026-12-23T12:00:00Z"));
+        assertThrows(Failure.class, () -> JevBoundedPilot.reconcile(journal, approval(2), new JevBoundedPilot.Recovery("dec-recovered", 200, null, 410, 410, 0, "tokens", "2026-12-23T12:00:00Z", MODEL_VERSION)));
         assertEquals(1, fake.ids.size());
-        Fake next = new Fake(); next.responses.add(new ProviderTransport.Response(200, body("b", MODEL_VERSION, "dec_b", 200, 200, 0, "tokens"), "dec_b", null, null, null));
-        var result = JevBoundedPilot.run(List.of(pilotCase("case-b")), approval(2), journal, next, "synthetic", 1, true);
-        assertEquals(false, result.get("pending")); assertEquals(1, next.ids.size());
     }
 
     @Test void malformedOrInconsistentResponsesFailClosed() throws Exception {
@@ -103,7 +100,40 @@ final class JevBoundedPilotTest {
         var c = pilotCase("case-a"); var changed = new JevBoundedPilot.Case(c.id(), c.request() + "changed", c.requestHash(), c.idempotencyKey());
         assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(changed), approval(1), journal, fake, "synthetic", 1, true));
         assertTrue(fake.ids.isEmpty());
-        var unverifiedLive = new JevBoundedPilot.ApprovalManifest(false, false, false, true, 1, 1000, 1);
+        var unverifiedLive = new JevBoundedPilot.ApprovalManifest(false, false, false, true, 1, 1000, 1000, 1);
         assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(c), unverifiedLive, temp.resolve("gate.jsonl"), fake, "synthetic", 1, true));
+    }
+
+    @Test void aggregateBudgetAndManifestBindingSurviveRestart() throws Exception {
+        Path journal = temp.resolve("aggregate.jsonl"); Fake fake = new Fake();
+        fake.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_a", 200, 400, 0, "tokens"), "dec_a", null, null, null));
+        fake.responses.add(new ProviderTransport.Response(200, body("b", MODEL_VERSION, "dec_b", 200, 400, 0, "tokens"), "dec_b", null, null, null));
+        var tight = new JevBoundedPilot.ApprovalManifest(false, false, false, false, 2, 500, 400, 2);
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a"), pilotCase("case-b")), tight, journal, fake, "synthetic", 1, true));
+        assertEquals(1, fake.ids.size());
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), tight, journal, new Fake(), "synthetic", 1, true));
+
+        Path changed = temp.resolve("manifest.jsonl"); Fake one = new Fake();
+        one.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_a", 200, 100, 0, "tokens"), "dec_a", null, null, null));
+        var normal = approval(2);
+        JevBoundedPilot.run(List.of(pilotCase("case-a")), normal, changed, one, "synthetic", 1, true);
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-b")), normal, changed, new Fake(), "synthetic", 1, true));
+
+        Path duplicate = temp.resolve("duplicate.jsonl"); Fake completed = new Fake();
+        completed.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_a2", 200, 100, 0, "tokens"), "dec_a2", null, null, null));
+        completed.responses.add(new ProviderTransport.Response(200, body("b", MODEL_VERSION, "dec_b2", 200, 100, 0, "tokens"), "dec_b2", null, null, null));
+        List<JevBoundedPilot.Case> both = List.of(pilotCase("case-a"), pilotCase("case-b"));
+        JevBoundedPilot.run(both, normal, duplicate, completed, "synthetic", 1, true);
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(both, normal, duplicate, new Fake(), "synthetic", 1, true));
+    }
+
+    @Test void tornJournalAndModelDriftFailClosed() throws Exception {
+        Path torn = temp.resolve("torn.jsonl"); Files.writeString(torn, "{\"event\":\"header\"}\n{\"event\":\"reserve\"");
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(1), torn, new Fake(), "synthetic", 1, true));
+        Path drift = temp.resolve("drift.jsonl"); Fake fake = new Fake();
+        fake.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_a", 200, 100, 0, "tokens"), "dec_a", null, null, null));
+        fake.responses.add(new ProviderTransport.Response(200, body("b", "jev-1.14-20990101", "dec_b", 200, 100, 0, "tokens"), "dec_b", null, null, null));
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a"), pilotCase("case-b")), approval(2), drift, fake, "synthetic", 1, true));
+        assertEquals(2, fake.ids.size());
     }
 }

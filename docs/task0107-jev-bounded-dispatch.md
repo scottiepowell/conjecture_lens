@@ -8,19 +8,29 @@ and `liveEnabled=true`. The offline tests use `liveEnabled=false` and a fake
 transport.
 
 Before every send, a lock-protected append-only journal writes a sequence,
-attempt ID, case ID, SHA-256 of the exact request, idempotency key, and dispatch
-timestamp. The journal enforces the maximum call count, one pending attempt, and
-the fixed token/credit bounds. A provider response immediately records status,
-request ID when available, safe error code, remaining-balance headers, and a body
-digest. Native response parsing then validates the pinned model/version,
-probabilities, usage wallet, charges, and latency before one terminal settlement.
+attempt ID, case ID, SHA-256 of the exact request, idempotency key, a non-secret
+credential digest, pinned model, and dispatch timestamp. The header binds the
+ordered complete case manifest and approval caps. Aggregate token and credit
+reservations, per-call input limits, and consumed call slots are reconstructed on
+replay; duplicate cases, changed manifests or request bytes, and model drift are
+rejected. Journal writes loop until complete and force the file; replay requires a
+complete final line.
+
+A provider response immediately records status, request ID when available, safe
+error code, remaining-balance observations, model version, and a body digest.
+Native response parsing validates the pinned model/version, exact probability
+labels, conservative `0.001` sum tolerance, confidence, usage wallet, charges,
+output tokens, and latency. Settled results are persisted and returned again on
+restart.
 
 An exception or ambiguous disconnect leaves the reservation pending. Restarting
 the journal refuses another dispatch. Operator reconciliation accepts only an
-exact request ID and appends one terminal settlement; duplicate settlement,
-changed payloads, request-ID mismatches, unexpected credits, non-200 responses,
-and accounting overages fail closed. A confirmed `402 insufficient_quota` settles
-zero cost without restoring the consumed call slot.
+exact request ID that was already persisted for that attempt, with supported
+status and usage evidence; it cannot settle an unlinked or timestamp-only
+candidate. Duplicate settlement, changed payloads, request-ID mismatches,
+unexpected credits, non-200 responses, and accounting overages fail closed. A
+confirmed `402 insufficient_quota` settles zero cost without restoring the
+consumed call slot.
 
 Offline validation command:
 
