@@ -36,6 +36,8 @@ public final class Main {
                 out.println("jev-recovery-smoke JOURNAL --fake (offline; no network)");
                 out.println("jev-bounded-fake-eval PLAN.json RESPONSES.json JOURNAL --fake (offline; no network)");
                 out.println("jev-canary PLAN.json JOURNAL --fake (one-case offline preflight; no live dispatch)");
+                out.println("jev-scifact-pilot MANIFEST.json RESPONSES.json JOURNAL --fake (24-case offline pilot)");
+                out.println("jev-scifact-pilot MANIFEST.json JOURNAL JEV_KEY_FILE --authorize-live (explicit approval only)");
                 out.println("jev-usgs-smoke CONFIG SOURCE SCOPE LEGACY SCOPE_FP LEGACY_SHA ATTEMPT SOURCE_SHA --fake|--authorize-live");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
@@ -107,6 +109,16 @@ public final class Main {
             }
             if (args.length == 4 && args[0].equals("jev-canary") && args[3].equals("--fake")) {
                 out.println(Json.encode(JevCanary.runFake(Path.of(args[1]), Path.of(args[2]))));
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("jev-scifact-pilot") && args[4].equals("--fake")) {
+                out.println(Json.encode(JevSciFactPilot.runFake(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]))));
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("jev-scifact-pilot") && args[4].equals("--authorize-live")) {
+                try (var transport = injectedTransport == null ? new ProviderTransport.Https(30) : injectedTransport) {
+                    out.println(Json.encode(JevSciFactPilot.runLive(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), transport)));
+                }
                 return 0;
             }
             if (args.length == 6 && args[0].equals("jev-one-call-scope") && args[5].equals("--fake")) {
