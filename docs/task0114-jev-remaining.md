@@ -8,7 +8,7 @@ fixture and the settled Task 0113 journal, then excludes those IDs and
 idempotency keys while retaining the original fixture order for the remaining
 216. The trusted sidecar binds the
 fixture, prior plan, prior journal, ordered IDs/keys/rows, first remaining case,
-prior model version, baseline metadata, and monitored approval receipt.
+prior exact pinned model version, baseline metadata, and monitored approval receipt. The dedicated path requires exact `jev-1.14-20261014` in the binding, journal header, and every parsed response.
 
 Offline command:
 

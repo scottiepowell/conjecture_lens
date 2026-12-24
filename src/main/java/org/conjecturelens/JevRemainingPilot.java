@@ -18,6 +18,7 @@ import static org.conjecturelens.Fixtures.object;
 /** Exact remaining-216 monitored seam; Task 0113 cases are excluded before dispatch. */
 final class JevRemainingPilot {
     private static final String RUN_ID = "task0114-jev-remaining-v1";
+    private static final String PINNED_MODEL_VERSION = "jev-1.14-20261014";
     private static final String ENDPOINT = "https://jev-ai.org/api/v1/systemone/";
     private static final Set<String> BINDING_FIELDS = Set.of("runId", "fixturePath", "fixtureSha256", "priorPlanPath",
         "priorPlanSha256", "priorJournalPath", "priorJournalSha256", "priorPinnedModelVersion", "priorCaseIdsSha256",
@@ -35,7 +36,7 @@ final class JevRemainingPilot {
         var responses = new ArrayList<JsonObject>(); for (var x : rows) { if (!x.isJsonObject()) throw new Failure(Failure.Code.INVALID_FIXTURE); responses.add(x.getAsJsonObject()); }
         var fake = new FakeTransport(responses);
         var approval = new JevBoundedPilot.ApprovalManifest(false, false, false, false, 216, 500000, 32000, 0);
-        var result = JevBoundedPilot.run(v.remaining(), approval, journal, fake, "offline-remaining-fake", 30, true);
+        var result = JevBoundedPilot.run(v.remaining(), approval, journal, fake, "offline-remaining-fake", 30, true, false, PINNED_MODEL_VERSION);
         var out = new LinkedHashMap<String,Object>(result); out.put("runId", RUN_ID); out.put("mode", "monitored-billing");
         out.put("fakeTransport", true); out.put("liveDispatch", false); out.put("providerCalls", 0);
         out.put("providerBoundVerified", false); out.put("excludedSettledCases", 24); out.put("remainingCases", 216); out.put("canaryCaseId", v.remaining().getFirst().id());
@@ -47,7 +48,7 @@ final class JevRemainingPilot {
         if (!b.get("monitoredApproval").getAsBoolean() || b.get("providerBoundVerified").getAsBoolean()) throw new Failure(Failure.Code.LIVE_DISABLED);
         String credential = LiveKeys.readJev(keyPath);
         var approval = new JevBoundedPilot.ApprovalManifest(true, true, true, true, 216, 500000, 32000, 0);
-        var result = JevBoundedPilot.run(v.remaining(), approval, journal, transport, credential, 30, false, true);
+        var result = JevBoundedPilot.run(v.remaining(), approval, journal, transport, credential, 30, false, true, PINNED_MODEL_VERSION);
         var out = new LinkedHashMap<String,Object>(result); out.put("runId", RUN_ID); out.put("mode", "monitored-billing");
         out.put("fakeTransport", false); out.put("liveDispatch", true); out.put("providerBoundVerified", false);
         out.put("excludedSettledCases", 24); out.put("remainingCases", 216); out.put("canaryCaseId", v.remaining().getFirst().id()); return out;
@@ -58,7 +59,7 @@ final class JevRemainingPilot {
     private static Verified verify(Path bindingPath) throws IOException {
         JsonObject b = read(bindingPath);
         if (!b.keySet().equals(BINDING_FIELDS) || !RUN_ID.equals(str(b,"runId")) || !b.get("monitoredApproval").getAsBoolean()
-            || b.get("providerBoundVerified").getAsBoolean() || !str(b,"priorPinnedModelVersion").startsWith("jev-1.14-")
+            || b.get("providerBoundVerified").getAsBoolean() || !PINNED_MODEL_VERSION.equals(str(b,"priorPinnedModelVersion"))
             || !str(b,"approvalReceiptSha256").matches("[0-9a-fA-F]{64}") || !str(b,"baselineArtifactSha256").matches("[0-9a-fA-F]{64}")
             || str(b,"baselineModelRevision").isBlank()) throw new Failure(Failure.Code.INVALID_CONFIG);
         Path fixture=Path.of(str(b,"fixturePath")), plan=Path.of(str(b,"priorPlanPath")), journal=Path.of(str(b,"priorJournalPath"));

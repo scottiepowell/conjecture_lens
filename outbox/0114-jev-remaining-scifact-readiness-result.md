@@ -14,10 +14,10 @@ Implementation:
   journal reserve/response/usage/settlement/model record, then produces exactly
   216 remaining cases in original fixture order with no overlap.
 - Adds a private sidecar binding fixture/plan/journal hashes, ordered IDs/keys/
-  rows, prior model version, baseline metadata, canary, and approval receipt.
+  rows, prior exact pinned model version, baseline metadata, canary, and approval receipt.
 - Uses a dedicated monitored scope with 32,000-token per-call and 500,000-token
   aggregate local caps, zero credits, reserve-before-send journaling, and
-  fail-closed duplicate/model/error handling. The 24-case mode and default live
+  fail-closed duplicate/model/version/error handling; the dedicated path requires exact `jev-1.14-20261014` in the binding, journal header, and every parsed response. The 24-case mode and default live
   gates remain unchanged; no provider hard-bound claim is made.
 
 Offline validation:
@@ -26,13 +26,13 @@ Offline validation:
 /home/codex/projects/conjecture-lens/.tools/apache-maven-3.9.9/bin/mvn clean verify
 ```
 
-Result: Java 21; 218 tests passed, 0 failures/errors; packaged fake replay
+Result: Java 21; 219 tests passed, 0 failures/errors; packaged fake replay
 passed on the private fixture as described above.
 
 The new fake packaged test completed 216/216 synthetic cases, produced 1,081
 journal events, excluded a non-contiguous settled subset of 24 cases, rejected
 a changed binding before creating a journal, and stopped after one dispatch on
-first-response model drift. Existing durability and monitored-canary tests also
+first-response model drift, including a valid-but-wrong pinned version. Existing durability and monitored-canary tests also
 passed. Raw fixtures, answer keys, gold labels, journals, and private sidecars
 remain outside Git.
 
