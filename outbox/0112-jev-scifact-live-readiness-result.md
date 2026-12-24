@@ -12,7 +12,8 @@ Implementation:
 - Added `JevSciFactPilot` and the packaged `jev-scifact-pilot` command.
 - Added a schema-bound exact-run manifest for the pinned `jev-1.14` SystemOne
   endpoint, exactly 24 rows, canary-first ordering, 32,000-token per-call and
-  768,000-token aggregate local reservations, and zero credit fallback.
+  768,000-token aggregate local reservations, zero credit fallback, and
+  recomputed ordered-plan and ordered-case-ID hashes.
 - Real transport is reachable only with `--authorize-live`, `liveEnabled=true`,
   all four independent evidence gates, the exact run ID, and an owner-only Jev
   key file. Default/fake mode cannot construct a network transport.
@@ -34,6 +35,12 @@ reserved credits, and reviewer/answer-key isolation. A live manifest with
 `liveEnabled=true` but missing evidence gates was rejected before key access or
 journal creation. Existing tests also passed, including malformed responses,
 budget exhaustion, restart/no-retry, and durable request-ID handling.
+
+Follow-up review fix: `ApprovalManifest.validate()` no longer rejects the exact
+live path before its explicit approval checks. A fully approved synthetic
+manifest now runs through the injected fake transport for all 24 cases; missing
+gates and a changed frozen-plan hash fail before key access or journal creation.
+No real transport was constructed.
 
 The private future command and artifact paths are intentionally not recorded
 here. Before any live invocation, Max must independently review the exact

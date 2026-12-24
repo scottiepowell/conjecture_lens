@@ -5,6 +5,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ArrayDeque;
+import java.nio.file.attribute.PosixFilePermission;
+import com.google.gson.JsonObject;
+import static org.conjecturelens.ProviderTransport.Endpoint;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.conjecturelens.Fixtures.object;
@@ -20,8 +24,10 @@ final class JevSciFactPilotTest {
 
     private Path manifest(boolean live) throws Exception {
         List<Object> cases = new ArrayList<>();
+        List<JevBoundedPilot.Case> parsed = new ArrayList<>();
         for (int i = 0; i < 24; i++) {
             String id = "scifact-" + i, req = request(id), key = "cl0106:" + id;
+            parsed.add(JevBoundedPilot.caseOf(id, req, key));
             cases.add(object("id", id, "request", req, "requestHash", Fixtures.hash(req.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 "idempotencyKey", key));
         }
@@ -30,7 +36,9 @@ final class JevSciFactPilotTest {
             "approvedBy", live ? "Scott" : "offline-test", "approvedAt", "2026-12-24T00:00:00Z",
             "accountVerified", live, "walletVerified", live, "exposureApproved", live, "providerBoundVerified", live,
             "maxCalls", 24, "maxInputTokens", 768000, "maxInputTokensPerCall", 32000, "maxCredits", 0,
-            "allowCreditFallback", false, "canaryCaseId", "scifact-0", "cases", cases);
+            "allowCreditFallback", false, "canaryCaseId", "scifact-0",
+            "frozenPlanSha256", JevSciFactPilot.planHash(parsed),
+            "frozenCaseIdsSha256", JevSciFactPilot.caseIdsHash(parsed), "cases", cases);
         Path path = temp.resolve(live ? "live-manifest.json" : "manifest.json");
         Files.writeString(path, Json.encode(m)); return path;
     }
@@ -65,6 +73,37 @@ final class JevSciFactPilotTest {
         Files.writeString(manifest, Files.readString(manifest).replace("\"liveEnabled\":false", "\"liveEnabled\":true"));
         int status = Main.run(new String[]{"jev-scifact-pilot", manifest.toString(), journal.toString(),
             temp.resolve("missing-key").toString(), "--authorize-live"}, System.out, System.err);
+        assertEquals(2, status); assertFalse(Files.exists(journal));
+    }
+
+    @Test void fullyApprovedManifestRunsOnlyThroughInjectedFakeTransport() throws Exception {
+        Path manifest = manifest(true), journal = temp.resolve("approved.jsonl"), key = temp.resolve("jev.key");
+        Files.writeString(key, "sk-jev-test-key-012345678901234567");
+        Files.setPosixFilePermissions(key, java.util.Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE));
+        var responses = WireJson.parse(Files.readString(responses())).getAsJsonArray("responses");
+        var transport = new ProviderTransport() {
+            int calls;
+            @Override public String post(Endpoint endpoint, String credential, String id, String request, int timeoutSeconds) {
+                return send(endpoint, credential, id, request, timeoutSeconds).body();
+            }
+            @Override public Response send(Endpoint endpoint, String credential, String id, String request, int timeoutSeconds) {
+                assertEquals(Endpoint.JEV, endpoint); assertEquals("sk-jev-test-key-012345678901234567", credential);
+                JsonObject row = responses.get(calls++).getAsJsonObject();
+                return new Response(WireJson.count(row, "statusCode"), WireJson.str(row, "body"), WireJson.str(row, "requestId"), null, null, null);
+            }
+        };
+        var out = new java.io.ByteArrayOutputStream();
+        int status = Main.run(new String[]{"jev-scifact-pilot", manifest.toString(), journal.toString(), key.toString(), "--authorize-live"},
+            new java.io.PrintStream(out), System.err, transport);
+        assertEquals(0, status); assertTrue(out.toString(java.nio.charset.StandardCharsets.UTF_8).contains("\"liveDispatch\":true"));
+        assertEquals(97, Files.readAllLines(journal).size());
+    }
+
+    @Test void changedFrozenPlanBindingFailsBeforeDispatch() throws Exception {
+        Path manifest = manifest(false);
+        Files.writeString(manifest, Files.readString(manifest).replaceFirst("\\\"frozenPlanSha256\\\":\\\"[0-9a-f]+\\\"", "\\\"frozenPlanSha256\\\":\\\"0000000000000000000000000000000000000000000000000000000000000000\\\""));
+        Path journal = temp.resolve("mismatch.jsonl");
+        int status = Main.run(new String[]{"jev-scifact-pilot", manifest.toString(), responses().toString(), journal.toString(), "--fake"}, System.out, System.err);
         assertEquals(2, status); assertFalse(Files.exists(journal));
     }
 }

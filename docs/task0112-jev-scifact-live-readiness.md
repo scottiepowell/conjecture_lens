@@ -25,6 +25,10 @@ first row as the canary, 32,000 locally reserved input tokens per call,
 768,000 aggregate reserved input tokens, and zero credit fallback. Each row
 contains only `id`, exact request bytes, their SHA-256 digest, and the persisted
 idempotency key. Answer labels, rationales, oracle evidence, and reviewer
+idempotency key. The manifest also carries independently supplied SHA-256
+bindings for the ordered request rows and ordered case-ID list; both are
+recomputed before dispatch, so a changed, omitted, reordered, or substituted
+plan is rejected. Answer labels, rationales, oracle evidence, and reviewer
 material are rejected. The durable journal reserves before dispatch and records
 provider request metadata, model version, native token/credit usage, and
 latency. A disconnect or malformed response leaves the hold unresolved; the

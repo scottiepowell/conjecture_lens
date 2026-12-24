@@ -19,7 +19,7 @@ final class JevSciFactPilot {
         "schemaVersion", "runId", "model", "endpoint", "liveEnabled", "approvedBy", "approvedAt",
         "accountVerified", "walletVerified", "exposureApproved", "providerBoundVerified",
         "maxCalls", "maxInputTokens", "maxInputTokensPerCall", "maxCredits", "allowCreditFallback",
-        "canaryCaseId", "cases");
+        "canaryCaseId", "frozenPlanSha256", "frozenCaseIdsSha256", "cases");
 
     private JevSciFactPilot() {}
 
@@ -99,9 +99,24 @@ final class JevSciFactPilot {
         }
         String canary = str(m, "canaryCaseId");
         if (!cases.getFirst().id().equals(canary)) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        if (!str(m, "frozenPlanSha256").equalsIgnoreCase(planHash(cases))
+            || !str(m, "frozenCaseIdsSha256").equalsIgnoreCase(caseIdsHash(cases)))
+            throw new Failure(Failure.Code.INVALID_FIXTURE);
         var approval = new JevBoundedPilot.ApprovalManifest(bool(m, "accountVerified"), bool(m, "walletVerified"),
             bool(m, "exposureApproved"), bool(m, "liveEnabled"), 24, 768000, 32000, 0);
         return new Parsed(List.copyOf(cases), approval, canary);
+    }
+
+    static String planHash(List<JevBoundedPilot.Case> cases) {
+        StringBuilder b = new StringBuilder();
+        for (var c : cases) b.append(c.id()).append('|').append(c.requestHash()).append('|').append(c.idempotencyKey()).append('\n');
+        return Fixtures.hash(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    static String caseIdsHash(List<JevBoundedPilot.Case> cases) {
+        StringBuilder b = new StringBuilder();
+        for (var c : cases) b.append(c.id()).append('\n');
+        return Fixtures.hash(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     private static boolean bool(JsonObject o, String key) {

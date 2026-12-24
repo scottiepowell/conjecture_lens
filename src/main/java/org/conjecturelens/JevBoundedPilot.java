@@ -41,8 +41,6 @@ final class JevBoundedPilot {
             if (maxCalls <= 0 || maxCalls > 24 || maxInputTokens <= 0 || maxInputTokens > 24 * 32000 || maxInputTokensPerCall <= 0
                 || maxInputTokensPerCall > maxInputTokens || maxCredits < 0)
                 throw new Failure(Failure.Code.INVALID_CONFIG);
-            if (liveEnabled)
-                throw new Failure(Failure.Code.LIVE_DISABLED);
         }
     }
     record Recovery(String requestId, int statusCode, String errorCode, int inputTokens,
