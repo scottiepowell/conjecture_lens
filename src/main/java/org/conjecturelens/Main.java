@@ -40,6 +40,8 @@ public final class Main {
                 out.println("jev-scifact-pilot MANIFEST.json JOURNAL JEV_KEY_FILE TRUSTED_BINDING.json --authorize-live (explicit approval only)");
                 out.println("jev-monitored-pilot MANIFEST.json RESPONSES.json JOURNAL TRUSTED_BINDING.json --fake (offline monitored rehearsal)");
                 out.println("jev-monitored-pilot MANIFEST.json JOURNAL TRUSTED_BINDING.json JEV_KEY_FILE --authorize-monitored (explicit monitored opt-in)");
+                out.println("jev-remaining-pilot BINDING.json RESPONSES.json JOURNAL --fake (offline remaining-216 rehearsal)");
+                out.println("jev-remaining-pilot BINDING.json JOURNAL JEV_KEY_FILE --authorize-monitored (explicit remaining-216 opt-in)");
                 out.println("jev-usgs-smoke CONFIG SOURCE SCOPE LEGACY SCOPE_FP LEGACY_SHA ATTEMPT SOURCE_SHA --fake|--authorize-live");
                 out.println("paired-offline MANIFEST.json FAKE_RESPONSE_DIR (offline Nano/Jev label arms)");
                 out.println("paired-live CONFIG MANIFEST.json --authorize-live (disabled by default)");
@@ -130,6 +132,16 @@ public final class Main {
             if (args.length == 6 && args[0].equals("jev-monitored-pilot") && args[5].equals("--authorize-monitored")) {
                 try (var transport = injectedTransport == null ? new ProviderTransport.Https(30) : injectedTransport) {
                     out.println(Json.encode(JevMonitoredPilot.runLive(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), Path.of(args[4]), transport)));
+                }
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("jev-remaining-pilot") && args[4].equals("--fake")) {
+                out.println(Json.encode(JevRemainingPilot.runFake(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]))));
+                return 0;
+            }
+            if (args.length == 5 && args[0].equals("jev-remaining-pilot") && args[4].equals("--authorize-monitored")) {
+                try (var transport = injectedTransport == null ? new ProviderTransport.Https(30) : injectedTransport) {
+                    out.println(Json.encode(JevRemainingPilot.runLive(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]), transport)));
                 }
                 return 0;
             }

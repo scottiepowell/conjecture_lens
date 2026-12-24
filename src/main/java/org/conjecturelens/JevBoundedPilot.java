@@ -38,7 +38,7 @@ final class JevBoundedPilot {
                             boolean liveEnabled, int maxCalls, int maxInputTokens,
                             int maxInputTokensPerCall, int maxCredits) {
         void validate() {
-            if (maxCalls <= 0 || maxCalls > 24 || maxInputTokens <= 0 || maxInputTokens > 24 * 32000 || maxInputTokensPerCall <= 0
+            if (maxCalls <= 0 || maxCalls > 240 || maxInputTokens <= 0 || maxInputTokens > 240 * 32000 || maxInputTokensPerCall <= 0
                 || maxInputTokensPerCall > maxInputTokens || maxCredits < 0)
                 throw new Failure(Failure.Code.INVALID_CONFIG);
         }
@@ -58,12 +58,18 @@ final class JevBoundedPilot {
 
     static java.util.Map<String, Object> run(List<Case> cases, ApprovalManifest approval, Path journal,
             ProviderTransport transport, String credential, int timeoutSeconds, boolean fakeTransport) throws IOException {
-        return run(cases, approval, journal, transport, credential, timeoutSeconds, fakeTransport, false);
+        return run(cases, approval, journal, transport, credential, timeoutSeconds, fakeTransport, false, null);
     }
 
     static java.util.Map<String, Object> run(List<Case> cases, ApprovalManifest approval, Path journal,
             ProviderTransport transport, String credential, int timeoutSeconds, boolean fakeTransport,
             boolean exactLiveApproval) throws IOException {
+        return run(cases, approval, journal, transport, credential, timeoutSeconds, fakeTransport, exactLiveApproval, null);
+    }
+
+    static java.util.Map<String, Object> run(List<Case> cases, ApprovalManifest approval, Path journal,
+            ProviderTransport transport, String credential, int timeoutSeconds, boolean fakeTransport,
+            boolean exactLiveApproval, String expectedModelVersion) throws IOException {
         approval.validate();
         if (fakeTransport ? approval.liveEnabled()
                 : !approval.liveEnabled() || !exactLiveApproval || !approval.accountVerified()
@@ -73,7 +79,7 @@ final class JevBoundedPilot {
         if (cases.size() > approval.maxCalls()) throw new Failure(Failure.Code.CALL_CAP);
         String manifestHash = manifestHash(cases, approval);
         String projectKeyId = Fixtures.hash(credential.getBytes(StandardCharsets.UTF_8));
-        try (var j = Journal.open(journal, approval, manifestHash, projectKeyId)) {
+        try (var j = Journal.open(journal, approval, manifestHash, projectKeyId, expectedModelVersion)) {
             for (Case c : cases) {
                 if (j.blocked() || j.pending()) throw new Failure(Failure.Code.HALTED);
                 if (j.seenCases.contains(c.id())) continue;
@@ -102,6 +108,8 @@ final class JevBoundedPilot {
                 }
                 j.usage(attempt, response.requestId(), reportedUsage(wire));
                 NativeAnswer answer = NativeAnswer.parse(wire, approval);
+                if (expectedModelVersion != null && !expectedModelVersion.equals(answer.modelVersion()))
+                    throw new Failure(Failure.Code.INVALID_USAGE);
                 if (response.requestId() != null && !response.requestId().equals(answer.requestId()))
                     throw new Failure(Failure.Code.INVALID_USAGE);
                 String requestId = response.requestId() != null ? response.requestId() : answer.requestId();
@@ -184,29 +192,31 @@ final class JevBoundedPilot {
     }
 
     private static final class Journal implements AutoCloseable {
-        private final FileChannel file; private final FileLock lock; private final Path path; private final ApprovalManifest approval; private final String manifestHash; private final String projectKeyId;
+        private final FileChannel file; private final FileLock lock; private final Path path; private final ApprovalManifest approval; private final String manifestHash; private final String projectKeyId; private final String expectedModelVersion;
         private int used, totalInputTokens, totalCredits, reservedInputTokens, reservedCredits; private JsonObject pending, response; private boolean blocked; private String modelVersion;
         private final Set<String> seenCases = new HashSet<>(), seenKeys = new HashSet<>(); private final List<java.util.Map<String,Object>> results = new ArrayList<>();
-        private Journal(FileChannel f, FileLock l, Path p, ApprovalManifest a, String m, String keyId) { file=f; lock=l; path=p; approval=a; manifestHash=m; projectKeyId=keyId; }
-        static Journal open(Path path, ApprovalManifest a, String manifestHash, String projectKeyId) throws IOException { return open0(path,a,manifestHash,projectKeyId,false); }
+        private Journal(FileChannel f, FileLock l, Path p, ApprovalManifest a, String m, String keyId, String expectedVersion) { file=f; lock=l; path=p; approval=a; manifestHash=m; projectKeyId=keyId; expectedModelVersion=expectedVersion; }
+        static Journal open(Path path, ApprovalManifest a, String manifestHash, String projectKeyId) throws IOException { return open(path,a,manifestHash,projectKeyId,null); }
+        static Journal open(Path path, ApprovalManifest a, String manifestHash, String projectKeyId, String expectedVersion) throws IOException { return open0(path,a,manifestHash,projectKeyId,expectedVersion,false); }
         static Journal openExisting(Path path, ApprovalManifest a) throws IOException { a.validate(); return open0(path,a,null,null,true); }
-        private static Journal open0(Path path, ApprovalManifest a, String manifestHash, String projectKeyId, boolean existing) throws IOException {
+        private static Journal open0(Path path, ApprovalManifest a, String manifestHash, String projectKeyId, boolean existing) throws IOException { return open0(path,a,manifestHash,projectKeyId,null,existing); }
+        private static Journal open0(Path path, ApprovalManifest a, String manifestHash, String projectKeyId, String expectedVersion, boolean existing) throws IOException {
             LiveKeys.noSymlinks(path); Files.createDirectories(path.toAbsolutePath().normalize().getParent(), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
             FileChannel f; try { f=FileChannel.open(path, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.READ, StandardOpenOption.WRITE), PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))); }
             catch (java.nio.file.FileAlreadyExistsException e) { f=FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS); }
             FileLock l; try { l=f.tryLock(); } catch (OverlappingFileLockException e) { f.close(); throw new Failure(Failure.Code.BUSY); }
             if(l==null){f.close();throw new Failure(Failure.Code.BUSY);}
-            var j=new Journal(f,l,path.toAbsolutePath().normalize(),a,manifestHash,projectKeyId); try { j.replay(existing); return j; } catch(RuntimeException|IOException e){try{l.release();}finally{f.close();}throw e;}
+            var j=new Journal(f,l,path.toAbsolutePath().normalize(),a,manifestHash,projectKeyId,expectedVersion); try { j.replay(existing); return j; } catch(RuntimeException|IOException e){try{l.release();}finally{f.close();}throw e;}
         }
         private void replay(boolean existing) throws IOException {
-            if(file.size()==0){if(existing)throw new Failure(Failure.Code.HALTED);append(object("event","header","schemaVersion",2,"manifestHash",manifestHash,"maxCalls",approval.maxCalls(),"maxInputTokens",approval.maxInputTokens(),"maxInputTokensPerCall",approval.maxInputTokensPerCall(),"maxCredits",approval.maxCredits()));return;}
+            if(file.size()==0){if(existing)throw new Failure(Failure.Code.HALTED);append(object("event","header","schemaVersion",2,"manifestHash",manifestHash,"maxCalls",approval.maxCalls(),"maxInputTokens",approval.maxInputTokens(),"maxInputTokensPerCall",approval.maxInputTokensPerCall(),"maxCredits",approval.maxCredits(),"expectedModelVersion",expectedModelVersion));return;}
             byte[] raw=Files.readAllBytes(path); if(raw.length==0||raw[raw.length-1]!='\n')throw new Failure(Failure.Code.HALTED);
             var lines=Files.readAllLines(path); if(lines.isEmpty())throw new Failure(Failure.Code.HALTED); JsonObject h=parse(lines.getFirst());
             if(!"header".equals(str(h,"event"))||count(h,"schemaVersion")!=2||count(h,"maxCalls")!=approval.maxCalls()||count(h,"maxInputTokens")!=approval.maxInputTokens()||count(h,"maxInputTokensPerCall")!=approval.maxInputTokensPerCall()||count(h,"maxCredits")!=approval.maxCredits())throw new Failure(Failure.Code.HALTED);
-            if(manifestHash!=null&&!manifestHash.equals(str(h,"manifestHash")))throw new Failure(Failure.Code.HALTED);
+            if(manifestHash!=null&&!manifestHash.equals(str(h,"manifestHash")))throw new Failure(Failure.Code.HALTED); if(expectedModelVersion!=null&&!expectedModelVersion.equals(str(h,"expectedModelVersion")))throw new Failure(Failure.Code.HALTED);
             for(int i=1;i<lines.size();i++){JsonObject e=parse(lines.get(i));String kind=str(e,"event");
                 if("reserve".equals(kind)){if(pending!=null||used>=approval.maxCalls()||count(e,"sequence")!=used+1||!seenCases.add(str(e,"caseId"))||!seenKeys.add(str(e,"idempotencyKey"))||!"jev-1.14".equals(str(e,"model")))throw new Failure(Failure.Code.HALTED);if(projectKeyId!=null&&!projectKeyId.equals(str(e,"projectKeyId")))throw new Failure(Failure.Code.HALTED);if(count(e,"reservedInputTokens")!=approval.maxInputTokensPerCall()||count(e,"reservedCredits")!=(approval.maxCredits()>0?1:0))throw new Failure(Failure.Code.HALTED);used++;reservedInputTokens+=count(e,"reservedInputTokens");reservedCredits+=count(e,"reservedCredits");pending=e;response=null;}
-                else if("response".equals(kind)){if(pending==null||!str(pending,"attemptId").equals(str(e,"attemptId"))||!HASH.matcher(str(e,"bodySha256")).matches())throw new Failure(Failure.Code.HALTED);if(e.has("modelVersion")&&!e.get("modelVersion").isJsonNull()){String v=str(e,"modelVersion");if(modelVersion!=null&&!modelVersion.equals(v))throw new Failure(Failure.Code.HALTED);modelVersion=v;}response=e;}
+                else if("response".equals(kind)){if(pending==null||!str(pending,"attemptId").equals(str(e,"attemptId"))||!HASH.matcher(str(e,"bodySha256")).matches())throw new Failure(Failure.Code.HALTED);if(e.has("modelVersion")&&!e.get("modelVersion").isJsonNull()){String v=str(e,"modelVersion");if(expectedModelVersion!=null&&!expectedModelVersion.equals(v))throw new Failure(Failure.Code.HALTED);if(modelVersion!=null&&!modelVersion.equals(v))throw new Failure(Failure.Code.HALTED);modelVersion=v;}response=e;}
                 else if("usage".equals(kind)){if(pending==null||response==null||!str(pending,"attemptId").equals(str(e,"attemptId"))||!str(response,"attemptId").equals(str(e,"attemptId")))throw new Failure(Failure.Code.HALTED);}
                 else if("settle".equals(kind)||"reconcile".equals(kind)){if(pending==null||!str(pending,"attemptId").equals(str(e,"attemptId")))throw new Failure(Failure.Code.HALTED);int input=count(e,"inputTokens"), credits=count(e,"chargedCredits");reservedInputTokens-=count(pending,"reservedInputTokens");reservedCredits-=count(pending,"reservedCredits");totalInputTokens+=input;totalCredits+=credits;if(count(e,"statusCode")==402)blocked=true;if(totalInputTokens+reservedInputTokens>approval.maxInputTokens()||totalCredits+reservedCredits>approval.maxCredits())throw new Failure(Failure.Code.HALTED);if(e.has("result")&&!e.get("result").isJsonNull())results.add(map(e.getAsJsonObject("result")));if(e.has("overBound")&&e.get("overBound").getAsBoolean())blocked=true;pending=null;response=null;}
                 else throw new Failure(Failure.Code.HALTED);
@@ -215,7 +225,7 @@ final class JevBoundedPilot {
         }
         synchronized String reserve(Case c){if(blocked||pending!=null||used>=approval.maxCalls())throw new Failure(Failure.Code.CALL_CAP);if(!Fixtures.hash(c.request().getBytes(StandardCharsets.UTF_8)).equalsIgnoreCase(c.requestHash())||seenCases.contains(c.id())||seenKeys.contains(c.idempotencyKey()))throw new Failure(Failure.Code.INVALID_FIXTURE);int reserveCredits=approval.maxCredits()>0?1:0;if(totalInputTokens+reservedInputTokens+approval.maxInputTokensPerCall()>approval.maxInputTokens()||totalCredits+reservedCredits+reserveCredits>approval.maxCredits())throw new Failure(Failure.Code.SPEND_CAP);String attempt=c.id()+"/"+(used+1);var e=object("event","reserve","sequence",used+1,"attemptId",attempt,"caseId",c.id(),"requestHash",c.requestHash(),"idempotencyKey",c.idempotencyKey(),"projectKeyId",projectKeyId,"model","jev-1.14","reservedInputTokens",approval.maxInputTokensPerCall(),"reservedCredits",reserveCredits,"dispatchIntentAt",Instant.now().toString());try{append(e);}catch(IOException x){throw new Failure(Failure.Code.IO_ERROR);}used++;seenCases.add(c.id());seenKeys.add(c.idempotencyKey());reservedInputTokens+=approval.maxInputTokensPerCall();reservedCredits+=reserveCredits;pending=parse(Json.encode(e));return attempt;}
         synchronized void response(String attempt,ProviderTransport.Response r,String bodyRequestId){response(attempt,r,bodyRequestId,null);}
-        synchronized void response(String attempt,ProviderTransport.Response r,String bodyRequestId,String version){if(pending==null||!attempt.equals(str(pending,"attemptId")))throw new Failure(Failure.Code.NO_RESERVATION);String id=r.requestId()!=null?r.requestId():bodyRequestId;if(version!=null){if(!version.startsWith("jev-1.14-"))throw new Failure(Failure.Code.INVALID_USAGE);if(modelVersion!=null&&!modelVersion.equals(version))throw new Failure(Failure.Code.INVALID_USAGE);modelVersion=version;}var e=object("event","response","attemptId",attempt,"requestId",id,"statusCode",r.statusCode(),"errorCode",r.errorCode(),"tokensRemaining",r.tokensRemaining(),"creditsRemaining",r.creditsRemaining(),"bodySha256",Fixtures.hash((r.body()==null?"":r.body()).getBytes(StandardCharsets.UTF_8)),"observedAt",Instant.now().toString());if(version!=null)e.put("modelVersion",version);try{append(e);response=parse(Json.encode(e));}catch(IOException x){throw new Failure(Failure.Code.IO_ERROR);}}
+        synchronized void response(String attempt,ProviderTransport.Response r,String bodyRequestId,String version){if(pending==null||!attempt.equals(str(pending,"attemptId")))throw new Failure(Failure.Code.NO_RESERVATION);String id=r.requestId()!=null?r.requestId():bodyRequestId;if(version!=null){if(!version.startsWith("jev-1.14-"))throw new Failure(Failure.Code.INVALID_USAGE);if(expectedModelVersion!=null&&!expectedModelVersion.equals(version))throw new Failure(Failure.Code.INVALID_USAGE);if(modelVersion!=null&&!modelVersion.equals(version))throw new Failure(Failure.Code.INVALID_USAGE);modelVersion=version;}var e=object("event","response","attemptId",attempt,"requestId",id,"statusCode",r.statusCode(),"errorCode",r.errorCode(),"tokensRemaining",r.tokensRemaining(),"creditsRemaining",r.creditsRemaining(),"bodySha256",Fixtures.hash((r.body()==null?"":r.body()).getBytes(StandardCharsets.UTF_8)),"observedAt",Instant.now().toString());if(version!=null)e.put("modelVersion",version);try{append(e);response=parse(Json.encode(e));}catch(IOException x){throw new Failure(Failure.Code.IO_ERROR);}}
         synchronized void usage(String attempt, String requestId, ReportedUsage u){if(pending==null||response==null||!attempt.equals(str(pending,"attemptId")))throw new Failure(Failure.Code.NO_RESERVATION);try{append(object("event","usage","attemptId",attempt,"requestId",requestId,"inputTokens",u.inputTokens(),"outputTokens",u.outputTokens(),"chargedTokens",u.chargedTokens(),"chargedCredits",u.chargedCredits(),"wallet",u.wallet(),"usageValid",u.valid(),"observedAt",Instant.now().toString()));}catch(IOException x){throw new Failure(Failure.Code.IO_ERROR);}}
         synchronized void settle(String attempt,NativeAnswer a){if(pending==null||!attempt.equals(str(pending,"attemptId"))||response==null||a==null)throw new Failure(Failure.Code.INVALID_USAGE);String id=str(response,"requestId");if(!a.requestId().equals(id))throw new Failure(Failure.Code.INVALID_USAGE);int newInput=totalInputTokens+a.inputTokens(),newCredits=totalCredits+a.chargedCredits();boolean over=newInput>approval.maxInputTokens()||newCredits>approval.maxCredits();var result=a.result();result.put("id",str(pending,"caseId"));try{append(object("event","settle","attemptId",attempt,"requestId",id,"statusCode",200,"inputTokens",a.inputTokens(),"outputTokens",a.outputTokens(),"chargedTokens",a.chargedTokens(),"chargedCredits",a.chargedCredits(),"wallet",a.wallet(),"confidence",a.confidence(),"modelVersion",a.modelVersion(),"overBound",over,"result",result,"observedAt",Instant.now().toString()));}catch(IOException x){throw new Failure(Failure.Code.IO_ERROR);}reservedInputTokens-=count(pending,"reservedInputTokens");reservedCredits-=count(pending,"reservedCredits");totalInputTokens=newInput;totalCredits=newCredits;results.add(result);pending=null;response=null;if(over){blocked=true;throw new Failure(Failure.Code.SPEND_CAP);}}
         synchronized void settle402(String attempt,String requestId,String error){if(pending==null||response==null||!attempt.equals(str(pending,"attemptId"))||!requestId.equals(str(response,"requestId")))throw new Failure(Failure.Code.NO_RESERVATION);try{append(object("event","settle","attemptId",attempt,"requestId",requestId,"statusCode",402,"errorCode",error,"inputTokens",0,"outputTokens",0,"chargedTokens",0,"chargedCredits",0,"wallet","none","overBound",false,"observedAt",Instant.now().toString()));}catch(IOException x){throw new Failure(Failure.Code.IO_ERROR);}reservedInputTokens-=count(pending,"reservedInputTokens");reservedCredits-=count(pending,"reservedCredits");pending=null;response=null;blocked=true;}
