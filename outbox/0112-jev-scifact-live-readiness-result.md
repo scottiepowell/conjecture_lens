@@ -56,9 +56,9 @@ all committed configuration.
 Publication:
 
 - Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/58
-- Implementation head: `1646a591c2a0becd872c5308b717e4cf7d4311f0`
+- Final implementation head: `d30b9a3cbae72137404fdd5b488598fc2bd68f5f`
 - Local and remote branch SHAs match; the worktree is clean.
 - Hosted Windows review ZIP checks passed in run
-  https://github.com/scottiepowell/conjecture_lens/actions/runs/51571133125:
+  https://github.com/scottiepowell/conjecture_lens/actions/runs/51575298701:
   `package-and-smoke` and `Playwright review smoke`.
 - PR remains open, draft, and unmerged for independent review.
