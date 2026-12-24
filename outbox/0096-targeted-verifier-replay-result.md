@@ -37,4 +37,4 @@ Next step: review the draft PR and the trade-off before considering a separate, 
 
 Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/62
 
-Final branch/head: `codex/task0096-targeted-verifier-v2` at `35fe68f3ffe5cf2452378181298da6964a8fcff7`. Hosted checks for this correction will be recorded after the run completes. The PR remains draft and unmerged.
+Final branch/head: `codex/task0096-targeted-verifier-v2` at `6fa42ba0583e3f41edc34815a37451f94e9936e7`. Hosted run https://github.com/scottiepowell/conjecture_lens/actions/runs/51645570868 passed both `package-and-smoke` and `Playwright review smoke`. The PR remains draft and unmerged.
