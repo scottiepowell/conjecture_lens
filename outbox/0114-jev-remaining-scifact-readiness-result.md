@@ -48,7 +48,7 @@ java -jar conjecture-lens-0.1.0.jar jev-remaining-pilot \
 Publication:
 
 - Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/60
-- Final implementation head before final metadata commit: `0ab50796bd8cea4ddd142b8069630f9f24944ed0`
+- Final implementation head: `f4ea03df76c3a4bbc6c8bca74243e1c1e2645d51`
 - Local and remote branch SHAs match; worktree is clean.
 - Hosted checks passed after rerun in
   https://github.com/scottiepowell/conjecture_lens/actions/runs/51609756208:
