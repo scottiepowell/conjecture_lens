@@ -39,7 +39,15 @@ java -jar conjecture-lens-0.1.0.jar jev-remaining-pilot \
   PRIVATE_BINDING.json PRIVATE_JOURNAL.jsonl JEV_KEY_FILE --authorize-monitored
 ```
 
-Publication details will be added after the draft PR and hosted checks.
+Publication:
+
+- Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/60
+- Implementation head: `232b948893d6c621b5c6617a9c19229c37449068`
+- Local and remote branch SHAs match; worktree is clean.
+- Hosted checks passed after rerun in
+  https://github.com/scottiepowell/conjecture_lens/actions/runs/51605136060:
+  `package-and-smoke` and `Playwright review smoke`.
+- PR remains open, draft, and unmerged for Max's independent review.
 
 ## Mailbox GitOps
 
