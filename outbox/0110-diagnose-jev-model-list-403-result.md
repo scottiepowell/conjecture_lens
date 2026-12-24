@@ -8,14 +8,15 @@ proxy bypass, routing change, purchase, or live configuration change occurred.
 Evidence:
 
 - The fixed official URL was requested once with the configured Bearer
-  authentication method: `https://jev-ai.org/api/v1/models/`. Redirects were not
-  followed by the request path or the project transport.
+  authentication method: `https://jev-ai.org/api/v1/models/`. The HTTPS request
+  completed successfully, no `Location` header was present, and the project's
+  Java transport is configured not to follow redirects.
 - Response: HTTP **403**, `Content-Type: application/json; charset=utf-8`,
   `Server: cloudflare`, and a Cloudflare edge correlation header was present.
   The body was valid JSON and contained Cloudflare error metadata plus a
   `detail` stating that the site owner blocked access based on the browser
-  signature. The safe response body digest was recorded locally but no full body
-  or credential was retained.
+  signature. Safe body digest: `8d713de2354630bc0e2218e4bb3b175f1fc492d19da3974c2f6a374de7800544`.
+  No full body or credential was retained.
 - This is an edge/WAF denial, not a Jev JSON `unsupported_region`, quota, or bad
   key response. It also does not prove that the key is invalid: the denial can
   occur before provider authentication/model authorization. The configured
