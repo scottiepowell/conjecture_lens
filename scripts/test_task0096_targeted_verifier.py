@@ -21,6 +21,21 @@ class TargetedVerifierTests(unittest.TestCase):
         self.assertFalse(v.verify_claim("Claim [p1]", "")["accepted"])
         with self.assertRaises(ValueError): v.normalize("OTHER")
         with self.assertRaises(ValueError): v.validate_result({"choice": "OTHER", "probabilities": {}})
+        with self.assertRaises(ValueError): v.validate_result({"choice": "SUPPORT", "probabilities": {"SUPPORT": float("nan"), "CONTRADICT": 0, "NEI": 0}})
+
+    def test_permuting_synthetic_gold_does_not_change_decisions(self):
+        fixture = {"case-1": {"claim": "A finding [p1]", "evidenceText": "A finding was reported."},
+                   "case-2": {"claim": "All findings occurred [p2]", "evidenceText": "Some findings occurred."}}
+        settle = [{"attemptId": "case-1/1", "result": {"choice": "SUPPORT", "probabilities": {"SUPPORT": 1, "CONTRADICT": 0, "NEI": 0}}},
+                  {"attemptId": "case-2/1", "result": {"choice": "SUPPORT", "probabilities": {"SUPPORT": 1, "CONTRADICT": 0, "NEI": 0}}}]
+        first = v.generate_decisions(fixture, settle[:1], settle[1:])
+        key_a = {x: {"claimLevelGoldLabel": "SUPPORT", "claimDocumentGoldLabel": "SUPPORT"} for x in fixture}
+        key_b = {"case-1": {"claimLevelGoldLabel": "NEI", "claimDocumentGoldLabel": "NEI_CONTEXT"},
+                 "case-2": {"claimLevelGoldLabel": "CONTRADICT", "claimDocumentGoldLabel": "CONTRADICT"}}
+        scored_a = v.attach_labels(first, key_a)
+        scored_b = v.attach_labels(first, key_b)
+        self.assertEqual([(x["id"], x["jev"], x["confidence"], x["targeted"]) for x in scored_a],
+                         [(x["id"], x["jev"], x["confidence"], x["targeted"]) for x in scored_b])
 
     def test_gold_never_enters_verifier(self):
         text = ("A finding [p1]", "A finding was reported.")

@@ -5,7 +5,7 @@ This tool reads only frozen local artifacts. It never contacts a provider and it
 verifier receives claim/evidence text, never the protected answer key.
 """
 from __future__ import annotations
-import argparse, hashlib, json, re
+import argparse, hashlib, json, math, re
 from collections import Counter
 from pathlib import Path
 
@@ -29,6 +29,9 @@ def normalize(x):
 def validate_result(r):
     if r.get("choice") not in {"SUPPORT", "CONTRADICT", "NEI"}: raise ValueError("unknown provider choice")
     if set(r.get("probabilities", {})) != {"SUPPORT", "CONTRADICT", "NEI"}: raise ValueError("probability labels mismatch")
+    for label, value in r["probabilities"].items():
+        if not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+            raise ValueError(f"invalid probability: {label}")
 
 def read_journal(path, expected_sha, expected_count):
     raw = Path(path).read_bytes()
@@ -82,26 +85,40 @@ def metrics(rows, mode):
             "weakFalseAcceptanceRate": weak / weakden if weakden else 0,
             "confusion": confusion(rows, mode)}
 
+def generate_decisions(fixture, prior, remaining):
+    """Generate every verifier decision before loading any protected labels."""
+    rows = []
+    for arm, settles in (("prior", prior), ("remaining", remaining)):
+        for s in settles:
+            cid = s["attemptId"].split("/", 1)[0]; result = s["result"]
+            check = verify_claim(fixture[cid]["claim"], fixture[cid]["evidenceText"])
+            rows.append({"id": cid, "arm": arm, "jev": result["choice"] == "SUPPORT",
+                         "confidence": result["choice"] == "SUPPORT" and float(result["probabilities"]["SUPPORT"]) >= .90,
+                         "targeted": result["choice"] == "SUPPORT" and check["accepted"],
+                         "reasons": check["reasons"], "checks": check["checks"]})
+    return rows
+
+def attach_labels(decisions, answer_key):
+    """Attach protected labels only for post-decision scoring."""
+    return [{**r, "gold": answer_key[r["id"]]["claimLevelGoldLabel"],
+             "docGold": answer_key[r["id"]]["claimDocumentGoldLabel"]} for r in decisions]
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("fixture", type=Path); ap.add_argument("answer_key", type=Path)
     ap.add_argument("prior_journal", type=Path); ap.add_argument("remaining_journal", type=Path)
     ap.add_argument("--candidate-scores", type=Path); ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
-    f = {x["id"]: x for x in read_json(a.fixture)["cases"]}; k = {x["id"]: x for x in read_json(a.answer_key)["cases"]}
-    if len(f) != 240 or set(f) != set(k): raise ValueError("fixture/key mismatch")
+    f = {x["id"]: x for x in read_json(a.fixture)["cases"]}
+    if len(f) != 240: raise ValueError("fixture count mismatch")
     prior = read_journal(a.prior_journal, JOURNAL_SHAS["prior"], 24); rem = read_journal(a.remaining_journal, JOURNAL_SHAS["remaining"], 216)
     ids = [x["attemptId"].split("/",1)[0] for x in prior + rem]
     if set(ids) != set(f) or len(set(ids)) != 240: raise ValueError("journal IDs do not cover fixture")
-    rows = []
-    for arm, settles in (("prior", prior), ("remaining", rem)):
-        for s in settles:
-            cid = s["attemptId"].split("/",1)[0]; result = s["result"]
-            check = verify_claim(f[cid]["claim"], f[cid]["evidenceText"])
-            rows.append({"arm": arm, "gold": k[cid]["claimLevelGoldLabel"], "docGold": k[cid]["claimDocumentGoldLabel"],
-                         "jev": result["choice"] == "SUPPORT", "confidence": float(result["probabilities"]["SUPPORT"]) >= .90,
-                         "targeted": result["choice"] == "SUPPORT" and check["accepted"], "reasons": check["reasons"], "checks": check["checks"]})
-    # The answer key is used only after verify_claim has returned; it cannot influence decisions.
+    decisions = generate_decisions(f, prior, rem)
+    # Do not load protected labels until every verifier decision is complete.
+    k = {x["id"]: x for x in read_json(a.answer_key)["cases"]}
+    if len(k) != 240 or set(f) != set(k): raise ValueError("fixture/key mismatch")
+    rows = attach_labels(decisions, k)
     def view(sub, gold):
         return [{"gold": r[gold], "jev": r["jev"], "confidence": r["confidence"], "targeted": r["targeted"]} for r in sub]
     result = {"status": "offline-task0096-targeted-verifier-replay", "experimental": True, "providerCalls": 0,
@@ -116,7 +133,8 @@ def main():
         for mode in ("jev", "confidence", "targeted"):
             result[name][mode] = metrics(view(rows, gold), mode)
     accepted = [r for r in rows if r["targeted"]]
-    result["verifier"]["coverage"] = len(accepted) / len(rows)
+    result["verifier"]["coverage"] = {"checked": len(rows), "eligible": len(rows), "allEligibleChecked": len(rows) == 240,
+                                        "acceptanceFraction": len(accepted) / len(rows)}
     result["verifier"]["checksPerCase"] = sum(r["checks"] for r in rows) / len(rows)
     result["verifier"]["ruleCategories"] = dict(sorted(Counter(reason for r in rows for reason in r["reasons"]).items()))
     if a.candidate_scores:
