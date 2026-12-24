@@ -32,3 +32,9 @@ The local candidate overlap remained an aggregate-only diagnostic: 7 claim-level
 - The verifier and thresholds are development-only. No claim-specific correction, label leakage, benchmark claim, or production policy is proposed.
 
 Next step: review the draft PR and the trade-off before considering a separate, explicitly approved live or broader evaluation.
+
+## Review publication
+
+Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/62
+
+Final branch/head: `codex/task0096-targeted-verifier-v2` at `a66d46c1f9b8d99f4ee8b4d397183cbce471b0b5` before this result-only update. Hosted run: https://github.com/scottiepowell/conjecture_lens/actions/runs/51644388552 — `package-and-smoke` passed and `Playwright review smoke` passed. The PR remains draft and unmerged.
