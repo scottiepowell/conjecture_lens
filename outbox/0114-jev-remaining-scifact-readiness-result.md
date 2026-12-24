@@ -48,10 +48,10 @@ java -jar conjecture-lens-0.1.0.jar jev-remaining-pilot \
 Publication:
 
 - Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/60
-- Implementation head before this final validation update: `232b948893d6c621b5c6617a9c19229c37449068`
+- Final implementation head: `5342f1c2867c7d0cbee30c9810867aff6d898b5c`
 - Local and remote branch SHAs match; worktree is clean.
 - Hosted checks passed after rerun in
-  https://github.com/scottiepowell/conjecture_lens/actions/runs/51605778427:
+  https://github.com/scottiepowell/conjecture_lens/actions/runs/51608116610:
   `package-and-smoke` and `Playwright review smoke`.
 - PR remains open, draft, and unmerged for Max's independent review.
 
