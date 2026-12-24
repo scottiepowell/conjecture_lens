@@ -12,9 +12,8 @@ impersonate a browser, rotate IPs, use a proxy, solve a challenge, bypass WAF,
 change keys/config/routing, call decisions, retry inference, or contact support.
 
 Record whether legitimate technical client paths are exhausted, what the 403
-proves and rules out, and the smallest next action. Draft a support inquiry with
-only timestamp, URL, method, JSON error category/code, safe edge correlation ID,
-and no key, IP, personal, or wallet details. Do not send the inquiry.
+proves and rules out, and the smallest provider-side next action. Do not contact
+support or reproduce private diagnostic details in the repository.
 
 ## Mailbox GitOps
 
