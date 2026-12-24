@@ -42,4 +42,12 @@ provider-side billable bound. A local reservation or measured post-dispatch
 usage cannot substitute for that evidence. The live mode remains disabled in
 all committed configuration.
 
-Commit and push verification will be recorded after the draft PR is opened.
+Publication:
+
+- Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/58
+- Implementation head: `1646a591c2a0becd872c5308b717e4cf7d4311f0`
+- Local and remote branch SHAs match; the worktree is clean.
+- Hosted Windows review ZIP checks passed in run
+  https://github.com/scottiepowell/conjecture_lens/actions/runs/51571133125:
+  `package-and-smoke` and `Playwright review smoke`.
+- PR remains open, draft, and unmerged for independent review.
