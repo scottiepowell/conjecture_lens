@@ -51,7 +51,15 @@ invocation. The provider-side hard billable bound remains intentionally
 unverified. Private artifact paths and hashes are omitted from this public
 result.
 
-Publication details will be recorded after the draft PR and hosted checks.
+Publication:
+
+- Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/59
+- Exact head: `032be38b982f997e9068769e9776e183f30320ed`
+- Local and remote branch SHAs match; worktree is clean.
+- Hosted checks passed in run
+  https://github.com/scottiepowell/conjecture_lens/actions/runs/51599331826:
+  `package-and-smoke` and `Playwright review smoke`.
+- PR remains open, draft, and unmerged pending Max's independent review.
 
 ## Mailbox GitOps
 
