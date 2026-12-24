@@ -19,7 +19,7 @@ final class JevSciFactPilot {
         "schemaVersion", "runId", "model", "endpoint", "liveEnabled", "approvedBy", "approvedAt",
         "accountVerified", "walletVerified", "exposureApproved", "providerBoundVerified",
         "maxCalls", "maxInputTokens", "maxInputTokensPerCall", "maxCredits", "allowCreditFallback",
-        "canaryCaseId", "frozenPlanSha256", "frozenCaseIdsSha256", "cases");
+        "canaryCaseId", "frozenPlanSha256", "frozenCaseIdsSha256", "trustedBindingSha256", "cases");
 
     private JevSciFactPilot() {}
 
@@ -46,9 +46,10 @@ final class JevSciFactPilot {
     }
 
     static java.util.Map<String,Object> runLive(Path manifestPath, Path journal, Path keyPath,
-            ProviderTransport transport) throws IOException {
+            Path bindingPath, ProviderTransport transport) throws IOException {
         JsonObject manifest = readManifest(manifestPath);
         Parsed parsed = validate(manifest, true);
+        verifyTrustedBinding(manifest, parsed, bindingPath);
         String credential = LiveKeys.readJev(keyPath);
         var result = JevBoundedPilot.run(parsed.cases(), parsed.approval(), journal, transport,
             credential, 30, false, true);
@@ -105,6 +106,21 @@ final class JevSciFactPilot {
         var approval = new JevBoundedPilot.ApprovalManifest(bool(m, "accountVerified"), bool(m, "walletVerified"),
             bool(m, "exposureApproved"), bool(m, "liveEnabled"), 24, 768000, 32000, 0);
         return new Parsed(List.copyOf(cases), approval, canary);
+    }
+
+    private static void verifyTrustedBinding(JsonObject manifest, Parsed parsed, Path path) throws IOException {
+        JsonObject binding = readManifest(path);
+        if (!binding.keySet().equals(java.util.Set.of("runId", "frozenPlanSha256", "frozenCaseIdsSha256", "approvalReceiptSha256"))
+            || !RUN_ID.equals(str(binding, "runId"))
+            || !str(binding, "frozenPlanSha256").equalsIgnoreCase(planHash(parsed.cases()))
+            || !str(binding, "frozenCaseIdsSha256").equalsIgnoreCase(caseIdsHash(parsed.cases()))
+            || !str(binding, "approvalReceiptSha256").matches("[0-9a-fA-F]{64}")
+            || !str(manifest, "frozenPlanSha256").equalsIgnoreCase(str(binding, "frozenPlanSha256"))
+            || !str(manifest, "frozenCaseIdsSha256").equalsIgnoreCase(str(binding, "frozenCaseIdsSha256")))
+            throw new Failure(Failure.Code.INVALID_CONFIG);
+        String bytes = Files.readString(path);
+        if (!Fixtures.hash(bytes.getBytes(java.nio.charset.StandardCharsets.UTF_8)).equalsIgnoreCase(str(manifest, "trustedBindingSha256")))
+            throw new Failure(Failure.Code.INVALID_CONFIG);
     }
 
     static String planHash(List<JevBoundedPilot.Case> cases) {

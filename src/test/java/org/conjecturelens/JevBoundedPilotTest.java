@@ -50,7 +50,7 @@ final class JevBoundedPilotTest {
         fake.responses.add(new ProviderTransport.Response(200, body("b", MODEL_VERSION, "dec_b", 200, 300, 1, "credits"), "dec_b", null, null, null));
         var report = JevBoundedPilot.run(List.of(pilotCase("case-a"), pilotCase("case-b")), approval(2), journal, fake, "synthetic", 1, true);
         assertEquals(2, fake.ids.size()); assertEquals(false, report.get("pending")); assertEquals(false, report.get("blocked"));
-        assertEquals(9, Files.readAllLines(journal).size()); // header + reserve/two response metadata events/settle per attempt
+        assertEquals(11, Files.readAllLines(journal).size()); // header + reserve/two response metadata/usage/settle per attempt
         assertTrue(Files.readString(journal).contains("requestHash"));
         assertTrue(Files.readString(journal).contains("idempotencyKey"));
     }
@@ -80,6 +80,23 @@ final class JevBoundedPilotTest {
         Path credits = temp.resolve("credits.jsonl"); Fake credit = new Fake();
         credit.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_credit", 200, 10, 2, "credits"), "dec_credit", null, null, null));
         assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(1), credits, credit, "synthetic", 1, true));
+    }
+
+    @Test void reportedNativeUsageIsPersistedBeforeBoundOrCreditFailure() throws Exception {
+        Path oversized = temp.resolve("oversized.jsonl"); Fake tooLarge = new Fake();
+        tooLarge.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_large", 200, 33001, 0, "tokens"), "dec_large", null, null, null));
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(1), oversized, tooLarge, "synthetic", 1, true));
+        String largeJournal = Files.readString(oversized);
+        assertTrue(largeJournal.contains("\"event\":\"usage\"")); assertTrue(largeJournal.contains("\"inputTokens\":33001"));
+        assertTrue(largeJournal.contains("\"chargedTokens\":33001")); assertEquals(1, tooLarge.ids.size());
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), approval(1), oversized, new Fake(), "synthetic", 1, true));
+
+        Path creditPath = temp.resolve("unexpected-credit.jsonl"); Fake credit = new Fake();
+        credit.responses.add(new ProviderTransport.Response(200, body("a", MODEL_VERSION, "dec_credit", 200, 321, 1, "credits"), "dec_credit", null, null, null));
+        var noFallback = new JevBoundedPilot.ApprovalManifest(false, false, false, false, 1, 32000, 32000, 0);
+        assertThrows(Failure.class, () -> JevBoundedPilot.run(List.of(pilotCase("case-a")), noFallback, creditPath, credit, "synthetic", 1, true));
+        String creditJournal = Files.readString(creditPath);
+        assertTrue(creditJournal.contains("\"chargedCredits\":1")); assertEquals(1, credit.ids.size());
     }
 
     @Test void non200IsRecordedAndKnown402SettlesZeroWithoutRestoringSlot() throws Exception {

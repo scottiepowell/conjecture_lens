@@ -40,7 +40,11 @@ Follow-up review fix: `ApprovalManifest.validate()` no longer rejects the exact
 live path before its explicit approval checks. A fully approved synthetic
 manifest now runs through the injected fake transport for all 24 cases; missing
 gates and a changed frozen-plan hash fail before key access or journal creation.
-No real transport was constructed.
+The live command also requires a separate trusted binding sidecar with an
+approval receipt hash. Native usage is now journaled before semantic/budget
+validation: oversized input and unexpected credit responses preserve their
+reported token/credit values, consume one dispatch, remain unresolved, and
+cannot be retried. No real transport was constructed.
 
 The private future command and artifact paths are intentionally not recorded
 here. Before any live invocation, Max must independently review the exact

@@ -31,6 +31,10 @@ final class JevSciFactPilotTest {
             cases.add(object("id", id, "request", req, "requestHash", Fixtures.hash(req.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
                 "idempotencyKey", key));
         }
+        var binding = object("runId", "task0112-jev-scifact-v1", "frozenPlanSha256", JevSciFactPilot.planHash(parsed),
+            "frozenCaseIdsSha256", JevSciFactPilot.caseIdsHash(parsed),
+            "approvalReceiptSha256", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        Files.writeString(temp.resolve("binding.json"), Json.encode(binding));
         var m = object("schemaVersion", 1, "runId", "task0112-jev-scifact-v1", "model", "jev-1.14",
             "endpoint", "https://jev-ai.org/api/v1/systemone/", "liveEnabled", live,
             "approvedBy", live ? "Scott" : "offline-test", "approvedAt", "2026-12-24T00:00:00Z",
@@ -38,7 +42,8 @@ final class JevSciFactPilotTest {
             "maxCalls", 24, "maxInputTokens", 768000, "maxInputTokensPerCall", 32000, "maxCredits", 0,
             "allowCreditFallback", false, "canaryCaseId", "scifact-0",
             "frozenPlanSha256", JevSciFactPilot.planHash(parsed),
-            "frozenCaseIdsSha256", JevSciFactPilot.caseIdsHash(parsed), "cases", cases);
+            "frozenCaseIdsSha256", JevSciFactPilot.caseIdsHash(parsed),
+            "trustedBindingSha256", Fixtures.hash(Json.encode(binding).getBytes(java.nio.charset.StandardCharsets.UTF_8)), "cases", cases);
         Path path = temp.resolve(live ? "live-manifest.json" : "manifest.json");
         Files.writeString(path, Json.encode(m)); return path;
     }
@@ -63,7 +68,7 @@ final class JevSciFactPilotTest {
             new java.io.PrintStream(out), System.err);
         assertEquals(0, status); String report = out.toString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(report.contains("\"fakeTransport\":true")); assertTrue(report.contains("\"providerCalls\":0"));
-        assertEquals(97, Files.readAllLines(journal).size());
+        assertEquals(121, Files.readAllLines(journal).size());
         assertTrue(Files.readString(journal).contains("\"reservedCredits\":0"));
         assertFalse(Files.readString(journal).contains("answerKey"));
     }
@@ -72,7 +77,7 @@ final class JevSciFactPilotTest {
         Path manifest = manifest(false), journal = temp.resolve("live.jsonl");
         Files.writeString(manifest, Files.readString(manifest).replace("\"liveEnabled\":false", "\"liveEnabled\":true"));
         int status = Main.run(new String[]{"jev-scifact-pilot", manifest.toString(), journal.toString(),
-            temp.resolve("missing-key").toString(), "--authorize-live"}, System.out, System.err);
+            temp.resolve("missing-key").toString(), temp.resolve("binding.json").toString(), "--authorize-live"}, System.out, System.err);
         assertEquals(2, status); assertFalse(Files.exists(journal));
     }
 
@@ -93,10 +98,10 @@ final class JevSciFactPilotTest {
             }
         };
         var out = new java.io.ByteArrayOutputStream();
-        int status = Main.run(new String[]{"jev-scifact-pilot", manifest.toString(), journal.toString(), key.toString(), "--authorize-live"},
+        int status = Main.run(new String[]{"jev-scifact-pilot", manifest.toString(), journal.toString(), key.toString(), temp.resolve("binding.json").toString(), "--authorize-live"},
             new java.io.PrintStream(out), System.err, transport);
         assertEquals(0, status); assertTrue(out.toString(java.nio.charset.StandardCharsets.UTF_8).contains("\"liveDispatch\":true"));
-        assertEquals(97, Files.readAllLines(journal).size());
+        assertEquals(121, Files.readAllLines(journal).size());
     }
 
     @Test void changedFrozenPlanBindingFailsBeforeDispatch() throws Exception {
