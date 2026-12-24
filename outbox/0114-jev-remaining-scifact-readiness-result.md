@@ -9,8 +9,10 @@ Implementation:
 
 - Added `JevRemainingPilot` and packaged `jev-remaining-pilot`.
 - Reconstructs the exact native request serialization from the full frozen
-  240-case fixture, verifies the first 24 against the prior plan and settled
-  Task 0113 journal, then produces exactly 216 remaining cases with no overlap.
+  240-case fixture, maps the settled subset by the immutable Task 0108 IDs and
+  order (not by fixture position), verifies every prior payload hash/key and
+  journal reserve/response/usage/settlement/model record, then produces exactly
+  216 remaining cases in original fixture order with no overlap.
 - Adds a private sidecar binding fixture/plan/journal hashes, ordered IDs/keys/
   rows, prior model version, baseline metadata, canary, and approval receipt.
 - Uses a dedicated monitored scope with 32,000-token per-call and 500,000-token
@@ -21,12 +23,16 @@ Implementation:
 Offline validation:
 
 ```text
-/tmp/apache-maven-3.9.9/bin/mvn -q clean verify
+/home/codex/projects/conjecture-lens/.tools/apache-maven-3.9.9/bin/mvn clean verify
 ```
 
+Result: Java 21; 218 tests passed, 0 failures/errors; packaged fake replay
+passed on the private fixture as described above.
+
 The new fake packaged test completed 216/216 synthetic cases, produced 1,081
-journal events, excluded the 24 settled cases, and rejected a changed binding
-before creating a journal. Existing durability and monitored-canary tests also
+journal events, excluded a non-contiguous settled subset of 24 cases, rejected
+a changed binding before creating a journal, and stopped after one dispatch on
+first-response model drift. Existing durability and monitored-canary tests also
 passed. Raw fixtures, answer keys, gold labels, journals, and private sidecars
 remain outside Git.
 
@@ -42,10 +48,10 @@ java -jar conjecture-lens-0.1.0.jar jev-remaining-pilot \
 Publication:
 
 - Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/60
-- Implementation head: `232b948893d6c621b5c6617a9c19229c37449068`
+- Implementation head before this final validation update: `232b948893d6c621b5c6617a9c19229c37449068`
 - Local and remote branch SHAs match; worktree is clean.
 - Hosted checks passed after rerun in
-  https://github.com/scottiepowell/conjecture_lens/actions/runs/51605136060:
+  https://github.com/scottiepowell/conjecture_lens/actions/runs/51605778427:
   `package-and-smoke` and `Playwright review smoke`.
 - PR remains open, draft, and unmerged for Max's independent review.
 

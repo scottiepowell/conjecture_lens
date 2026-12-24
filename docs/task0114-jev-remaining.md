@@ -1,9 +1,12 @@
 # Task 0114: remaining 216 monitored Jev readiness
 
 `jev-remaining-pilot` reconstructs the native request from the frozen 240-case
-SciFact fixture using only each case's claim and evidence text. It verifies the
-first 24 rows against the Task 0108 plan and the settled Task 0113 journal,
-then excludes those IDs and idempotency keys. The trusted sidecar binds the
+SciFact fixture using only each case's claim and evidence text. It takes the
+settled subset by the immutable Task 0108 plan IDs and order (which may be
+scattered through the fixture), verifies each request hash/key against the
+fixture and the settled Task 0113 journal, then excludes those IDs and
+idempotency keys while retaining the original fixture order for the remaining
+216. The trusted sidecar binds the
 fixture, prior plan, prior journal, ordered IDs/keys/rows, first remaining case,
 prior model version, baseline metadata, and monitored approval receipt.
 

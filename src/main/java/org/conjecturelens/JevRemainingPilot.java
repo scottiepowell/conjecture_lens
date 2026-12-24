@@ -67,10 +67,15 @@ final class JevRemainingPilot {
             || !Fixtures.hash(journalBytes).equalsIgnoreCase(str(b,"priorJournalSha256"))) throw new Failure(Failure.Code.INVALID_FIXTURE);
         List<JevBoundedPilot.Case> all=fromFixture(parse(new String(fixtureBytes,StandardCharsets.UTF_8)).getAsJsonArray("cases"));
         List<JevBoundedPilot.Case> first=fromPlan(parse(new String(planBytes,StandardCharsets.UTF_8)).getAsJsonArray("cases"));
-        if (all.size()!=240 || first.size()!=24 || !same(all.subList(0,24),first)) throw new Failure(Failure.Code.INVALID_FIXTURE);
-        JournalMeta prior=priorJournal(new String(journalBytes,StandardCharsets.UTF_8), first);
-        if (!str(b,"priorCaseIdsSha256").equalsIgnoreCase(caseIdsHash(first)) || !str(b,"priorKeysSha256").equalsIgnoreCase(keysHash(first))) throw new Failure(Failure.Code.INVALID_FIXTURE);
-        List<JevBoundedPilot.Case> remaining=new ArrayList<>(all.subList(24,all.size()));
+        if (all.size()!=240 || first.size()!=24) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        var byId=new java.util.LinkedHashMap<String,JevBoundedPilot.Case>(); var allKeys=new HashSet<String>();
+        for (var c:all) if (byId.put(c.id(),c)!=null || !allKeys.add(c.idempotencyKey())) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        var selected=new ArrayList<JevBoundedPilot.Case>(); var selectedIds=new HashSet<String>(); var selectedKeys=new HashSet<String>();
+        for (var c:first) { var actual=byId.get(c.id()); if(actual==null || !same(List.of(actual),List.of(c)) || !selectedIds.add(c.id()) || !selectedKeys.add(c.idempotencyKey())) throw new Failure(Failure.Code.INVALID_FIXTURE); selected.add(actual); }
+        JournalMeta prior=priorJournal(new String(journalBytes,StandardCharsets.UTF_8), selected);
+        if (!str(b,"priorCaseIdsSha256").equalsIgnoreCase(caseIdsHash(selected)) || !str(b,"priorKeysSha256").equalsIgnoreCase(keysHash(selected))) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        List<JevBoundedPilot.Case> remaining=new ArrayList<>(); for (var c:all) if(!selectedIds.contains(c.id())) remaining.add(c);
+        if (remaining.size()!=216 || selectedIds.size()+new HashSet<>(remaining.stream().map(JevBoundedPilot.Case::id).toList()).size()!=240) throw new Failure(Failure.Code.INVALID_FIXTURE);
         if (!str(b,"remainingCaseIdsSha256").equalsIgnoreCase(caseIdsHash(remaining)) || !str(b,"remainingRowsSha256").equalsIgnoreCase(rowsHash(remaining))
             || !str(b,"canaryCaseId").equals(remaining.getFirst().id()) || prior.settled()!=24) throw new Failure(Failure.Code.INVALID_FIXTURE);
         return new Verified(b,List.copyOf(remaining));
@@ -78,14 +83,21 @@ final class JevRemainingPilot {
 
     private record JournalMeta(int settled) {}
     private static JournalMeta priorJournal(String text,List<JevBoundedPilot.Case> first) {
-        Set<String> ids=new HashSet<>(),keys=new HashSet<>(); int settled=0;
-        for(String line:text.split("\\R")){if(line.isBlank())continue;JsonObject e=parse(line);String kind=str(e,"event");if(kind.equals("reserve")){ids.add(str(e,"caseId"));keys.add(str(e,"idempotencyKey"));} if(kind.equals("settle")) settled++;}
-        Set<String> expected=new HashSet<>();for(var c:first)expected.add(c.id());if(!ids.equals(expected)||settled!=24||keys.size()!=24)throw new Failure(Failure.Code.INVALID_FIXTURE);return new JournalMeta(settled);
+        var expected=new java.util.HashMap<String,JevBoundedPilot.Case>(); for(var c:first) expected.put(c.id(),c);
+        var states=new java.util.HashMap<String,java.util.Map<String,Integer>>(); int settled=0;
+        for(String line:text.split("\\R")){if(line.isBlank())continue;JsonObject e=parse(line);String kind=str(e,"event");
+            if(kind.equals("reserve")){String id=str(e,"caseId");var c=expected.get(id);if(c==null||!c.idempotencyKey().equals(str(e,"idempotencyKey"))||!c.requestHash().equalsIgnoreCase(str(e,"requestHash"))||!"jev-1.14".equals(str(e,"model")))throw new Failure(Failure.Code.INVALID_FIXTURE);states.computeIfAbsent(id,k->new java.util.HashMap<>()).merge("reserve",1,Integer::sum);}
+            else if(kind.equals("response")){String id=str(e,"attemptId").split("/",2)[0];if(!expected.containsKey(id)||count(e,"statusCode")!=200||!e.has("requestId"))throw new Failure(Failure.Code.INVALID_FIXTURE);states.computeIfAbsent(id,k->new java.util.HashMap<>()).merge(e.has("modelVersion")?"pinnedResponse":"response",1,Integer::sum);if(e.has("modelVersion")&&!"jev-1.14-20261014".equals(str(e,"modelVersion")))throw new Failure(Failure.Code.INVALID_FIXTURE);}
+            else if(kind.equals("usage")){String id=str(e,"attemptId").split("/",2)[0];if(!expected.containsKey(id)||count(e,"chargedCredits")!=0||!"tokens".equals(str(e,"wallet"))||!e.get("usageValid").getAsBoolean())throw new Failure(Failure.Code.INVALID_FIXTURE);states.computeIfAbsent(id,k->new java.util.HashMap<>()).merge("usage",1,Integer::sum);}
+            else if(kind.equals("settle")){String id=str(e,"attemptId").split("/",2)[0];if(!expected.containsKey(id)||count(e,"statusCode")!=200||count(e,"chargedCredits")!=0||!"tokens".equals(str(e,"wallet"))||!"jev-1.14-20261014".equals(str(e,"modelVersion")))throw new Failure(Failure.Code.INVALID_FIXTURE);states.computeIfAbsent(id,k->new java.util.HashMap<>()).merge("settle",1,Integer::sum);settled++;}
+            else if(!kind.equals("header")) throw new Failure(Failure.Code.INVALID_FIXTURE);
+        }
+        if(states.size()!=24||settled!=24)throw new Failure(Failure.Code.INVALID_FIXTURE);for(var s:states.values())if(s.getOrDefault("reserve",0)!=1||s.getOrDefault("response",0)!=1||s.getOrDefault("pinnedResponse",0)!=1||s.getOrDefault("usage",0)!=1||s.getOrDefault("settle",0)!=1)throw new Failure(Failure.Code.INVALID_FIXTURE);return new JournalMeta(settled);
     }
 
     private static List<JevBoundedPilot.Case> fromFixture(JsonArray rows){List<JevBoundedPilot.Case> out=new ArrayList<>();for(var x:rows){JsonObject r=x.getAsJsonObject();String id=str(r,"id"),claim=str(r,"claim"),evidence=str(r,"evidenceText");String req=requestFor(claim,evidence);out.add(JevBoundedPilot.caseOf(id,req,"cl0106:"+id));}return out;}
     private static List<JevBoundedPilot.Case> fromPlan(JsonArray rows){List<JevBoundedPilot.Case> out=new ArrayList<>();for(var x:rows){JsonObject r=x.getAsJsonObject();if(!r.keySet().equals(Set.of("id","request","requestHash","idempotencyKey")))throw new Failure(Failure.Code.INVALID_FIXTURE);var c=JevBoundedPilot.caseOf(str(r,"id"),str(r,"request"),str(r,"idempotencyKey"));if(!c.requestHash().equalsIgnoreCase(str(r,"requestHash")))throw new Failure(Failure.Code.INVALID_FIXTURE);out.add(c);}return out;}
-    static String requestFor(String claim,String evidence){return Json.encode(object("model","jev-1.14","questions",object("evidence_support",object("criteria",object("CONTRADICT","The supplied evidence conflicts with the claim.","NEI","The supplied evidence neither establishes nor contradicts the claim.","SUPPORT","The supplied evidence entails or directly supports the claim; do not use outside knowledge."),"instructions","Classify whether the supplied evidence supports the claim. Use the criteria labels; do not use outside knowledge or add facts.","type","choice")),"state","Claim:\n"+claim+"\n\nEvidence:\n"+evidence));}
+    static String requestFor(String claim,String evidence){return Json.encode(object("model","jev-1.14","questions",object("evidence_support",object("criteria",object("CONTRADICT","The supplied evidence conflicts with the claim.","NEI","The supplied evidence neither establishes nor contradicts the claim.","SUPPORT","The supplied evidence entails or directly supports the claim; do not use outside knowledge."),"instructions","Classify whether the supplied evidence supports the claim. Use the criteria labels; do not use outside knowledge or add facts.","type","choice")),"state","Claim:\n"+claim+"\n\nEvidence:\n"+evidence)).replace("\\u000a", "\\n");}
     private static boolean same(List<JevBoundedPilot.Case>a,List<JevBoundedPilot.Case>b){if(a.size()!=b.size())return false;for(int i=0;i<a.size();i++)if(!a.get(i).id().equals(b.get(i).id())||!a.get(i).requestHash().equalsIgnoreCase(b.get(i).requestHash())||!a.get(i).idempotencyKey().equals(b.get(i).idempotencyKey()))return false;return true;}
     static String caseIdsHash(List<JevBoundedPilot.Case> cs){StringBuilder s=new StringBuilder();for(var c:cs)s.append(c.id()).append('\n');return Fixtures.hash(s.toString().getBytes(StandardCharsets.UTF_8));}
     static String keysHash(List<JevBoundedPilot.Case> cs){StringBuilder s=new StringBuilder();for(var c:cs)s.append(c.idempotencyKey()).append('\n');return Fixtures.hash(s.toString().getBytes(StandardCharsets.UTF_8));}
