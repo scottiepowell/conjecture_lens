@@ -34,7 +34,7 @@ final class JevCanaryTest {
         assertTrue(text.contains("\"liveDispatch\":false"));
         assertTrue(text.contains("\"caseId\":\"scifact-1\""));
         assertFalse(text.contains("scifact-2"));
-        assertEquals(5, Files.readAllLines(journal).size());
+        assertEquals(6, Files.readAllLines(journal).size());
         assertThrows(Failure.class, JevCanary::refuseLive);
     }
 }

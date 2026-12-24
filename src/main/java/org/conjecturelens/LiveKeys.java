@@ -22,6 +22,7 @@ final class LiveKeys {
         return new LiveKeys(nano, jev);
     }
     static LiveKeys readNanoOnly(LiveConfig c) { return new LiveKeys(readKey(c.keyPath("nanoKeyFile"), "sk-"), ""); }
+    static String readJev(Path path) { return readKey(path, "sk-jev-"); }
     String forEndpoint(ProviderTransport.Endpoint endpoint) { return endpoint == ProviderTransport.Endpoint.JEV ? jev : nano; }
     boolean appearsIn(String content) { return content.contains(nano) || (!jev.isEmpty() && content.contains(jev)); }
     @Override public String toString() { return "LiveKeys[REDACTED]"; }
