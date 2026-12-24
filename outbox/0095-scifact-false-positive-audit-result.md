@@ -36,30 +36,23 @@ These are separate saved evaluations, not a generalization claim.
 
 ## False-positive audit
 
-The claim-level false-accept IDs are:
+The audit found 12 claim-level weak false accepts and 13 selected-document weak
+false accepts, with a 13-case union. Case-level IDs, claims, evidence, and
+rationales remain in a private annotation artifact; they are not committed.
+Aggregate mechanism counts (overlapping categories allowed) are:
 
-`scifact-48`, `scifact-72`, `scifact-324`, `scifact-507`, `scifact-514`,
-`scifact-577`, `scifact-879`, `scifact-907`, `scifact-956`, `scifact-1207`,
-`scifact-1221`, `scifact-1272`.
+- scope or qualification detachment: 6;
+- unsupported generalization or ambiguous gold boundary: 3;
+- wrong intervention, agent, or evidence relation: 3;
+- number or denominator mismatch: 1;
+- negation or contradiction wording: 1.
 
-The selected-document set adds `scifact-385`. The local audit inspected each
-claim, its exact frozen evidence text, rationale sentence IDs, and protected
-answer-key label. The recurring mechanisms are:
-
-- scope or qualification detachment: 72, 514, 577, 956, 1207, 1221;
-- unsupported generalization or ambiguous gold boundary: 385, 907, 956;
-- wrong intervention, agent, or evidence relation: 324, 507, 1272;
-- number or denominator mismatch: 48;
-- negation/contradiction wording: 879.
-
-Examples of the failure pattern are the prevalence claim in 48 (the excerpt
-reports 16 positives in 32,441 samples, not the asserted UK total), the missing
-helminth premise in 507, the Raptor intervention absent from 324, and the
-unqualified similarity claim despite shared and non-shared mutations in 1221.
-Accepted controls were `scifact-5`, `scifact-49`, `scifact-50`, `scifact-53`,
-and `scifact-56`; their saved SUPPORT outputs match protected claim-level
-SUPPORT labels. Detailed claim/evidence/key material remains private at
-`/tmp/task0095-audit-20261224/detail.json`.
+The local Task 0103 candidate, evaluated from its saved scores at the frozen
+0.90 SUPPORT / 0.20 CONTRADICT rule, had 7 claim-level and 8 selected-document
+weak false accepts. Four of the Jev claim-level false accepts overlap that
+candidate set; five of the selected-document false accepts overlap. This is an
+offline overlap count only and does not establish a shared causal failure or
+generalization.
 
 ## Saved-probability threshold curves
 
@@ -91,7 +84,7 @@ reserve remains untouched.
 - Raw answer keys, fixture text, response bodies, journals, and detailed audit
   artifacts are outside Git.
 
-Draft PR: pending creation after this commit. The matching inbox prompt is
+Draft PR: [#61](https://github.com/scottiepowell/conjecture_lens/pull/61). The matching inbox prompt is
 `inbox/0095-scifact-false-positive-audit.md`.
 
 ## Mailbox GitOps
