@@ -38,7 +38,7 @@ final class JevBoundedPilot {
                             boolean liveEnabled, int maxCalls, int maxInputTokens,
                             int maxInputTokensPerCall, int maxCredits) {
         void validate() {
-            if (maxCalls <= 0 || maxCalls > 24 || maxInputTokens <= 0 || maxInputTokens > 24 * 32000 || maxInputTokensPerCall <= 0
+            if (maxCalls <= 0 || maxCalls > 240 || maxInputTokens <= 0 || maxInputTokens > 240 * 32000 || maxInputTokensPerCall <= 0
                 || maxInputTokensPerCall > maxInputTokens || maxCredits < 0)
                 throw new Failure(Failure.Code.INVALID_CONFIG);
         }
