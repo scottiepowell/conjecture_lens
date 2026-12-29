@@ -26,6 +26,7 @@ public final class Main {
                 out.println("live-source-nano CONFIG SOURCE_FILE prose|json --authorize-live (one approved external excerpt)");
                 out.println("live-source-nano-carry CONFIG SCOPE.properties SOURCE_FILE prose|json --authorize-live (linked cumulative scope)");
                 out.println("citation-audit SOURCE_FILE prose|json RESPONSE_FILE (offline citation validation)");
+                out.println("blinded-audit PROTOCOL.json ANSWERS.json KEY.json (offline key-separated Sol/Nano audit)");
                 out.println("triage-baseline FIXTURE.json (offline deterministic claim triage)");
                 out.println("triage-experimental FIXTURE.json (opt-in time/quantity consistency experiment)");
                 out.println("review-screen SOURCE_FILE RESPONSE_FILE REVIEW_STORE [PORT] [DURATION_MS] (loopback only)");
@@ -226,6 +227,10 @@ public final class Main {
             }
             if (args.length == 2 && args[0].equals("triage-experimental")) {
                 out.println(Json.encode(ClaimTriageExperimental.report(ClaimTriage.load(Path.of(args[1]).toAbsolutePath().normalize()))));
+                return 0;
+            }
+            if (args.length == 4 && args[0].equals("blinded-audit")) {
+                out.println(Json.encode(BlindedAudit.run(Path.of(args[1]), Path.of(args[2]), Path.of(args[3]))));
                 return 0;
             }
             if (args.length == 4 && args[0].equals("citation-audit")) {
