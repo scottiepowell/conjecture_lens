@@ -57,3 +57,9 @@ but the required disjoint independent key and trusted reviewer/assignment
 receipt are unavailable. Do not use the synthetic result as quality evidence or
 change prior study outcomes. A future pilot needs those independent labels plus
 an explicitly approved bounded call and cost plan.
+
+## Review publication
+
+Draft PR: https://github.com/scottiepowell/conjecture_lens/pull/64
+
+Implementation commit tested by hosted CI: `b7e3e124aa7de7a444ecdf619a26eff72234a830`. Run https://github.com/scottiepowell/conjecture_lens/actions/runs/52625525030 passed `package-and-smoke` and `Playwright review smoke`. The PR remains draft and unmerged.
